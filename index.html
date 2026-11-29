@@ -400,10 +400,86 @@ function showLogin(){
   google.accounts.id.renderButton($("#gbtn"),{theme:"outline", size:"large", text:"signin_with", shape:"pill", locale:"ko"});
 }
 function hideLogin(){ const d=$("#login"); if(d) d.remove(); }
-function logout(){ if(SESS) fetch(CONF.API_URL,{method:"POST", body:JSON.stringify({action:"logout", token:SESS})}).catch(()=>{}); try{ google.accounts.id.disableAutoSelect(); localStorage.removeItem("gb-tok"); localStorage.removeItem("gb-sess"); localStorage.removeItem("gb-cache"); }catch{} TOKEN=null; SESS=null; location.hash="#month"; location.reload(); }
+function logout(){ if(DEMO){ location.href="./"; return; } if(SESS) fetch(CONF.API_URL,{method:"POST", body:JSON.stringify({action:"logout", token:SESS})}).catch(()=>{}); try{ google.accounts.id.disableAutoSelect(); localStorage.removeItem("gb-tok"); localStorage.removeItem("gb-sess"); localStorage.removeItem("gb-cache"); }catch{} TOKEN=null; SESS=null; location.hash="#month"; location.reload(); }
+
+/* ---------- 데모 모드 (?demo=1): 샘플 데이터, 저장 안 됨 ---------- */
+const DEMO = /(^|[?&])demo=1(&|$)/.test(location.search);
+let DEMO_DATA = null;
+function demoData(){
+  let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+  const pick=a=>a[Math.floor(rnd()*a.length)];
+  const amt=(lo,hi)=>Math.round((lo+rnd()*(hi-lo))/100)*100;
+  const now=new Date(), ty=now.getFullYear(), tm=now.getMonth(), td=now.getDate();
+  const ds=(y,m,d)=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  let n=0; const nid=()=>"d"+(++n);
+  const categories=[
+    {id:"c1",t:"변동지출",c:"식비",b:600000},{id:"c2",t:"변동지출",c:"외식·카페",b:200000},
+    {id:"c3",t:"변동지출",c:"교통",b:150000},{id:"c4",t:"변동지출",c:"생활용품",b:100000},
+    {id:"c5",t:"변동지출",c:"문화·여가",b:150000},{id:"c6",t:"변동지출",c:"의복·미용",b:100000},
+    {id:"c7",t:"변동지출",c:"경조사",b:100000},
+    {id:"c8",t:"고정지출",c:"관리비",b:180000},{id:"c9",t:"고정지출",c:"통신비",b:65000},{id:"c10",t:"고정지출",c:"보험료",b:250000},
+    {id:"c11",t:"수입",c:"급여",b:3200000},{id:"c12",t:"수입",c:"부수입",b:0},
+    {id:"c13",t:"재테크",c:"적금",b:500000}
+  ];
+  const recurring=[
+    {id:"r1",t:"고정지출",c:"관리비",m:"관리비",a:180000},{id:"r2",t:"고정지출",c:"통신비",m:"통신비",a:65000},
+    {id:"r3",t:"고정지출",c:"보험료",m:"보험료",a:250000},{id:"r4",t:"수입",c:"급여",m:"급여",a:3200000},
+    {id:"r5",t:"재테크",c:"적금",m:"적금",a:500000}
+  ];
+  const base=[{n:"생활비 통장",a:2300000},{n:"비상금 파킹통장",a:3000000},{n:"주식 계좌",a:8500000}];
+  const events=[
+    {id:"ev1",name:"제주 가족여행",kind:"여행",memo:"3박 4일",start:"",end:""},
+    {id:"ev2",name:"친구 결혼식",kind:"경조사",memo:"",start:"",end:""}
+  ];
+  const M={
+    "식비":[["이마트",30000,120000],["홈플러스",40000,150000],["쿠팡 로켓배송",20000,90000],["동네마트",8000,40000]],
+    "외식·카페":[["스타벅스",4500,9000],["배달의민족",18000,45000],["맘스터치",7000,15000],["김밥천국",8000,14000]],
+    "교통":[["카카오T",8000,30000],["주유소",50000,80000],["지하철 충전",10000,30000]],
+    "생활용품":[["다이소",3000,20000],["올리브영",15000,50000],["코스트코",80000,200000]],
+    "문화·여가":[["CGV",14000,28000],["교보문고",12000,40000]],
+    "의복·미용":[["유니클로",30000,90000],["미용실",25000,40000]]
+  };
+  const N={"식비":6,"외식·카페":5,"교통":5,"생활용품":2,"문화·여가":2,"의복·미용":1};
+  const tx=[];
+  const add=(d,t,c,m,a,ev)=>tx.push({id:nid(), d, t, c, m, a, w:"", ev:ev||""});
+  for(let k=5;k>=0;k--){
+    const dt=new Date(ty,tm-k,1), y=dt.getFullYear(), m=dt.getMonth();
+    const lastDay=new Date(y,m+1,0).getDate(), maxD=k===0?td:lastDay;
+    for(const r of recurring) add(ds(y,m,1), r.t, r.c, r.m, r.a);
+    for(const cat of Object.keys(N)){
+      for(let i=0;i<N[cat];i++){
+        const [name,lo,hi]=pick(M[cat]);
+        add(ds(y,m,1+Math.floor(rnd()*maxD)), "변동지출", cat, name, amt(lo,hi));
+      }
+    }
+    if(k===1) add(ds(y,m,Math.min(18,maxD)), "수입", "부수입", "중고거래", 150000);
+    if(k===2){
+      const d10=ds(y,m,Math.min(10,maxD)), d11=ds(y,m,Math.min(11,maxD));
+      add(d10,"변동지출","교통","제주 왕복 항공",420000,"ev1");
+      add(d10,"변동지출","문화·여가","숙소 예약",360000,"ev1");
+      add(d11,"변동지출","식비","제주 흑돼지",98000,"ev1");
+      add(d11,"변동지출","교통","렌터카",260000,"ev1");
+    }
+    if(k===3) add(ds(y,m,Math.min(14,lastDay)),"변동지출","경조사","축의금",100000,"ev2");
+  }
+  const nx=new Date(ty,tm+1,15);
+  const plan=[{id:"p1", d:ds(nx.getFullYear(),nx.getMonth(),15), t:"고정지출", c:"보험료", m:"자동차보험", a:620000}];
+  return {tx, categories, recurring, base, plan, events, loan:{rate:0,monthly:0,auto:false}, me:{email:"demo@example.com", fam:"데모"}};
+}
+function demoApi(action, body){
+  if(action==="load"){ return DEMO_DATA||(DEMO_DATA=demoData()); }
+  toast("데모 모드예요. 변경 내용은 저장되지 않아요");
+  return body.items ?? body.loan ?? null;
+}
+function demoBoot(){
+  applyData(demoApi("load")); setSync("데모");
+  document.body.insertAdjacentHTML("afterbegin", '<div class="demo-bar" style="background:#fff3c4;color:#5a4300;font-size:13px;padding:6px 12px;text-align:center">데모 모드 · 샘플 데이터예요. 변경 내용은 저장되지 않아요 · <a href="./">실제 데이터로 보기</a></div>');
+  route();
+}
 
 /* ---------- 시트 API ---------- */
 async function api(action, body={}, retried){
+  if(DEMO) return demoApi(action, body);
   const token=await getToken();
   let j;
   try{
@@ -423,12 +499,13 @@ function queue(action, body){
   chain = p.catch(()=>{});
   return p.finally(()=>{ pending--; if(!pending) setSync("저장됨"); });
 }
-function saveCache(){ try{ localStorage.setItem("gb-cache", JSON.stringify({tx:S.tx, ...cfg(), plan:S.plan||[], events:S.events||[], me:S.me})); }catch{} }
+function saveCache(){ if(DEMO) return; try{ localStorage.setItem("gb-cache", JSON.stringify({tx:S.tx, ...cfg(), plan:S.plan||[], events:S.events||[], me:S.me})); }catch{} }
 function applyData(d){
   S.loan=d.loan||S.loan||{rate:0,monthly:0,auto:false}; S.tx=d.tx||[]; S.cfg={categories:d.categories||[], recurring:d.recurring||[], base:d.base||[]}; S.plan=d.plan||[]; S.events=d.events||[]; S.me=d.me||S.me;
   S.cfgLoaded=true; S.loaded=true; S.db=true; rebuild(); render();
 }
 async function loadAll(manual){
+  if(DEMO){ if(manual) toast("데모 모드예요"); return; }
   setSync("불러오는 중…");
   try{ const d=await api("load"); applyData(d); S.loadedAt=Date.now(); saveCache(); setSync("동기화됨"); if(manual) toast("시트에서 새로 불러왔어요"); }
   catch(e){
@@ -464,6 +541,7 @@ async function boot(){
   $("#fab").onclick = ()=>openEntry(null);
   $("#refresh").onclick = ()=>loadAll(true);
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && S.loaded && Date.now()-S.loadedAt>60000) loadAll(); });
+  if(DEMO){ demoBoot(); return; }
   if(!CONF.API_URL || !CONF.CLIENT_ID || /여기에/.test(CONF.API_URL+CONF.CLIENT_ID)){
     $("#main").innerHTML=`<div class="card"><h2>설정이 아직 안 됐어요</h2><p class="small">config.js 파일에 앱스 스크립트 웹 앱 주소(API_URL)와 OAuth 클라이언트 ID(CLIENT_ID)를 넣어 주세요.</p></div>`; setSync(""); return; }
   try{ const c=JSON.parse(localStorage.getItem("gb-cache")||"null"); if(c&&c.tx){ applyData(c); setSync("저장된 데이터"); } }catch{}

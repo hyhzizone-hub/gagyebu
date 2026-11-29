@@ -1,5 +1,5 @@
 // 앱 화면 파일만 저장해 두고, 가계부 데이터(구글 시트 요청)는 저장하지 않아요.
-const CACHE = "gagyebu-v1";
+const CACHE = "gagyebu-v2";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
