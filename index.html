@@ -243,6 +243,7 @@ details:not([open])>.asset-gh::after{transform:rotate(-90deg)}
 .sum-list{display:flex;flex-direction:column;gap:4px}
 .sum-row{display:grid;grid-template-columns:minmax(0,1fr) 56px 118px;gap:8px;align-items:center;padding:7px 10px;border-radius:10px;font-size:14px}
 .sum-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sum-btn{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .sum-p{text-align:right;font-size:12.5px;color:var(--muted)}
 .sum-v{text-align:right;font-weight:600}
 .sum-row.warn{background:color-mix(in srgb,#e9b949 10%,transparent)}
@@ -590,7 +591,7 @@ function prevCard(ym){
   const pY=addYM(ym,-1), list=monthList(pY); if(!list.length) return "";
   const P=prevAvgs(pY), s=sumBy(list), out=s.변동지출+s.고정지출;
   const cats={}; for(const e of list) if(OUT.has(e.t) && e.t!=="고정지출"){ const k=e.t+"|"+e.c; cats[k]=(cats[k]||0)+e.a; }
-  const items=Object.entries(cats).map(([k,v])=>{ const i=k.indexOf("|"), avg=P.avg[k]||0; return {c:k.slice(i+1), v, pct: avg?Math.round(v/avg*100):null}; })
+  const items=Object.entries(cats).map(([k,v])=>{ const i=k.indexOf("|"), avg=P.avg[k]||0; return {t:k.slice(0,i), c:k.slice(i+1), v, pct: avg?Math.round(v/avg*100):null}; })
     .sort((a,b)=>(b.pct??-1)-(a.pct??-1) || b.v-a.v);
   const lbl=`${pY.slice(0,4)}년 ${+pY.slice(5)}월`;
   return fold("m-prev","지난달 요약",lbl,`<div class="sum-card">
@@ -601,7 +602,7 @@ function prevCard(ym){
     ].map(([k,v,av,col,overBad])=>{ const d=v-av; const bad=av&&(overBad?d>0:d<0);
       const sub=S.hideAvg?"":av? `평균 ${wonS(av)} · <b class="${d>=0?"up":"down"}">${d>=0?"+":"−"}${wonS(Math.abs(d))}</b>` : "평균 없음";
       return `<div class="cmp"><span class="cmp-k"><i class="dot" style="background:var(${col})"></i>${k}</span><b class="num">${won(v)}</b><span class="cmp-d num">${sub}</span></div>`; }).join("")}</div>
-    <div class="sum-list">${items.slice(0,6).map(r=>{ const band=(S.hideAvg||r.pct===null)?"":(r.pct>120?"over":r.pct>=90?"warn":""); return `<div class="sum-row ${band}"><span class="sum-n">${esc(r.c)}</span><span class="sum-p num">${(S.hideAvg||r.pct===null)?"":r.pct+"%"}</span><span class="sum-v num">${won(r.v)}</span></div>`; }).join("")}</div>
+    <div class="sum-list">${items.slice(0,6).map(r=>{ const band=(S.hideAvg||r.pct===null)?"":(r.pct>120?"over":r.pct>=90?"warn":""); return `<button type="button" class="sum-row sum-btn ${band}" data-pcat="${esc(r.t)}|${esc(r.c)}" data-pym="${pY}"><span class="sum-n">${esc(r.c)}</span><span class="sum-p num">${(S.hideAvg||r.pct===null)?"":r.pct+"%"}</span><span class="sum-v num">${won(r.v)}</span></button>`; }).join("")}</div>
     <p class="note">${esc(P.label)} 대비 · 120%를 넘으면 빨강, 90%를 넘으면 노랑으로 표시해요.</p></div>`,false);
 }
 /* 주담대 원금 상환(현금>주담대): 월간 화면에서는 고정지출 '주담대 원금상환'으로 합산 */
@@ -973,6 +974,7 @@ function bind(){
   on("selclear",()=>{ S.sel=new Set(); render(); });
   m.querySelectorAll("[data-sel]").forEach(c=>c.onchange=()=>{ const top=m.scrollTop; c.checked?S.sel.add(c.dataset.sel):S.sel.delete(c.dataset.sel); render(); m.scrollTop=top; });
   m.querySelectorAll("[data-asset]").forEach(b=>b.onclick=()=>openAsset(b.dataset.asset));
+  m.querySelectorAll("[data-pcat]").forEach(b=>b.onclick=()=>{ const [t,c]=b.dataset.pcat.split("|"); openCatDetail(t,c,b.dataset.pym); });
   m.querySelectorAll("rect[data-hm]").forEach(r=>r.onclick=()=>{ if(!S.statCat) return; const [t,c]=S.statCat.split("|"); openCatDetail(t,c,`${+S.ym.slice(0,4)}-${pad(+r.dataset.hm+1)}`); });
   m.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{ const [t,c]=b.dataset.cat.split("|");
     if(S.view==="stats"){ openCatYear(t,c,+S.ym.slice(0,4)); return; }
