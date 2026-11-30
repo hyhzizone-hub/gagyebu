@@ -153,8 +153,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .dlg .acts .grow{flex:1}
 .dlg.evd{width:100%}
 dialog:has(.evd){overflow-y:auto}
-.dlg.evd .alist{height:auto;overflow:visible}
-.dlg.evd .acts{position:sticky;bottom:0;background:var(--surface);padding:8px 0}
+.dlg.evd .alist{height:auto;max-height:none;overflow:visible}
+.dlg.evd .acts{margin-top:4px}
 .amt-in{font-size:24px!important;font-weight:700;text-align:right}
 .edit-grid{display:grid;grid-template-columns:1fr 110px auto;gap:6px;align-items:center}
 .edit-grid.rec{grid-template-columns:88px 1fr 100px auto}
@@ -1158,9 +1158,9 @@ function openAssetMoves(yArg){
   const rowsH=cur.map(e=>`<button type="button" class="arow2 yr" data-edit="${esc(e.id)}"><span class="small muted">${esc(e.d.slice(2).replace(/-/g,"."))}</span><span class="memo2">${esc((e.c||"").replace(">"," → "))}${e.m?` · ${esc(e.m)}`:""}</span><span class="num" style="font-weight:600;color:var(--ink)">${won(e.a)}</span></button>`).join("");
   const idx=years.indexOf(y), older=years[idx+1], newer=idx>0?years[idx-1]:undefined;
   const yOpts=years.map(v=>`<option value="${v}"${v===y?" selected":""}>${v}년</option>`).join("");
-  dlg.innerHTML=`<div class="dlg"><h3>자산이동 내역</h3><div style="display:flex;gap:10px;align-items:center;justify-content:center;position:relative;margin:0 0 8px"><button type="button" class="icon-btn" id="am-prev" aria-label="이전 연도"${older===undefined?" disabled":""}>‹</button><select id="am-year" aria-label="연도 선택" style="flex:0 0 auto;min-width:140px;text-align:center;text-align-last:center;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px">${yOpts||""}</select><button type="button" class="icon-btn" id="am-next" aria-label="다음 연도"${newer===undefined?" disabled":""}>›</button><button type="button" class="btn sm" id="am-now" style="position:absolute;right:0;top:50%;transform:translateY(-50%)"${y===new Date().getFullYear()?" disabled":""}>현재</button></div>
+  dlg.innerHTML=`<div class="dlg evd"><h3>자산이동 내역</h3><div style="display:flex;gap:10px;align-items:center;justify-content:center;position:relative;margin:0 0 8px"><button type="button" class="icon-btn" id="am-prev" aria-label="이전 연도"${older===undefined?" disabled":""}>‹</button><select id="am-year" aria-label="연도 선택" style="flex:0 0 auto;min-width:140px;text-align:center;text-align-last:center;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px">${yOpts||""}</select><button type="button" class="icon-btn" id="am-next" aria-label="다음 연도"${newer===undefined?" disabled":""}>›</button><button type="button" class="btn sm" id="am-now" style="position:absolute;right:0;top:50%;transform:translateY(-50%)"${y===new Date().getFullYear()?" disabled":""}>현재</button></div>
     <div class="small muted">${y}년 · ${cur.length}건 · 누르면 수정할 수 있어요</div>
-    <div class="alist" style="height:50vh;min-height:260px;overflow:auto">${rowsH||'<p class="small muted">이 해의 자산이동 내역이 없어요.</p>'}</div>
+    <div class="alist">${rowsH||'<p class="small muted">이 해의 자산이동 내역이 없어요.</p>'}</div>
     <div class="acts"><span class="grow"></span><button type="button" class="btn" id="am-close">닫기</button></div></div>`;
   $("#am-year").onchange=ev=>openAssetMoves(+ev.target.value);
   $("#am-now").onclick=()=>openAssetMoves(new Date().getFullYear());
@@ -1256,8 +1256,8 @@ function openAsset(n){
   const amt=v=>`<span class="num" style="font-weight:600;color:var(${v<0?"--exp":"--inc"})">${v>0?"+":""}${won(v)}</span>`;
   const drawYears=()=>{
     const tot={}; for(const e of list){ const y=+e.d.slice(0,4); tot[y]=(tot[y]||0)+sign(e); }
-    dlg.innerHTML=`<div class="dlg"><h3>${esc(n)}</h3><div class="small muted">기초 ${won(it.base)} · 현재 ${won(it.now)}</div>
-      <div class="alist" style="height:50vh;min-height:260px;overflow:auto">${years.length?years.map(y=>`<button type="button" class="arow2 yr" data-y="${y}"><span>${y}년</span><span></span>${amt(tot[y])}</button>`).join(""):'<p class="small muted">내역이 없어요.</p>'}</div>
+    dlg.innerHTML=`<div class="dlg evd"><h3>${esc(n)}</h3><div class="small muted">기초 ${won(it.base)} · 현재 ${won(it.now)}</div>
+      <div class="alist">${years.length?years.map(y=>`<button type="button" class="arow2 yr" data-y="${y}"><span>${y}년</span><span></span>${amt(tot[y])}</button>`).join(""):'<p class="small muted">내역이 없어요.</p>'}</div>
       <div class="acts"><span class="grow"></span><button type="button" class="btn" id="as-close">닫기</button></div></div>`;
     dlg.querySelectorAll("[data-y]").forEach(b=>b.onclick=()=>drawYear(+b.dataset.y));
     $("#as-close").onclick=closeDlg;
@@ -1265,8 +1265,8 @@ function openAsset(n){
   const drawYear=y=>{
     const ys=list.filter(e=>+e.d.slice(0,4)===y).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
     const rowsH=ys.slice(0,300).map(e=>`<button type="button" class="arow2 yr" data-aedit="${esc(e.id)}"><span class="small muted">${esc(e.d.slice(5).replace("-","/"))}</span><span class="memo2">${esc(e.m||e.c)}</span>${amt(sign(e))}</button>`).join("");
-    dlg.innerHTML=`<div class="dlg"><div class="ahd"><button class="icon-btn" id="as-back" type="button" aria-label="연도 목록">‹</button><h3>${esc(n)} · ${y}년</h3></div>
-      <div class="alist" style="height:50vh;min-height:260px;overflow:auto">${rowsH||'<p class="small muted">내역이 없어요.</p>'}</div>
+    dlg.innerHTML=`<div class="dlg evd"><div class="ahd"><button class="icon-btn" id="as-back" type="button" aria-label="연도 목록">‹</button><h3>${esc(n)} · ${y}년</h3></div>
+      <div class="alist">${rowsH||'<p class="small muted">내역이 없어요.</p>'}</div>
       ${ys.length>300?`<p class="note">최근 300건만 보여요.</p>`:""}
       <div class="acts"><span class="grow"></span><button type="button" class="btn" id="as-close">닫기</button></div></div>`;
     $("#as-back").onclick=drawYears; $("#as-close").onclick=closeDlg;
@@ -1281,8 +1281,8 @@ function openCatYear(t,c,Y){
   const list=all().filter(e=>+e.d.slice(0,4)===Y).map(asCat).filter(e=>e.t===t&&e.c===c).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const total=list.reduce((a,e)=>a+e.a,0);
   const rowOf=e=>`<button type="button" class="arow2 yr" data-edit="${esc(e.id)}"><span class="small muted">${esc(e.d.slice(2).replace(/-/g,"."))}</span><span class="memo2">${esc(e.m||e.c)}</span><span class="num" style="font-weight:600;color:var(${TCOL[t]||"--ink"})">${won(e.a)}</span></button>`;
-  dlg.innerHTML=`<div class="dlg"><h3>${esc(c)}</h3><div class="small muted">${esc(t)} · ${Y}년 · ${list.length}건 · 합계 <b class="num">${won(total)}</b></div>
-    <div class="alist" style="height:50vh;min-height:240px;overflow:auto">${list.length?list.map(rowOf).join(""):'<p class="small muted">이 해의 내역이 없어요.</p>'}</div>
+  dlg.innerHTML=`<div class="dlg evd"><h3>${esc(c)}</h3><div class="small muted">${esc(t)} · ${Y}년 · ${list.length}건 · 합계 <b class="num">${won(total)}</b></div>
+    <div class="alist">${list.length?list.map(rowOf).join(""):'<p class="small muted">이 해의 내역이 없어요.</p>'}</div>
     <div class="acts"><span class="grow"></span><button type="button" class="btn" id="cy-close">닫기</button></div></div>`;
   dlg.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{ const e=list.find(x=>x.id===b.dataset.edit); if(e){ dlgBack=()=>setTimeout(()=>openCatYear(t,c,Y),0); openEntry(e); } });
   $("#cy-close").onclick=closeDlg;
@@ -1298,8 +1298,8 @@ function openCatDetail(t,c,ymArg){
   if(c==="주담대상환"){ const pr=list.filter(isLoanPay), it=list.filter(e=>!isLoanPay(e));
     rowsH=`<div class="sect">원금 상환 · ${won(sumL(pr))}</div>${pr.map(rowOf).join("")||'<p class="small muted">원금 상환 내역이 없어요.</p>'}<div class="sect">이자 · ${won(sumL(it))}</div>${it.map(rowOf).join("")||'<p class="small muted">이자 내역이 없어요.</p>'}`; }
   else rowsH=list.map(rowOf).join("");
-  dlg.innerHTML=`<div class="dlg"><h3>${esc(c)}</h3><div class="small muted">${esc(t)} · ${y}년 ${mm}월 · 합계 <b class="num">${won(total)}</b></div>
-    <div class="alist" style="height:50vh;min-height:260px;overflow:auto">${rowsH||'<p class="small muted">이 달 내역이 없어요.</p>'}</div>
+  dlg.innerHTML=`<div class="dlg evd"><h3>${esc(c)}</h3><div class="small muted">${esc(t)} · ${y}년 ${mm}월 · 합계 <b class="num">${won(total)}</b></div>
+    <div class="alist">${rowsH||'<p class="small muted">이 달 내역이 없어요.</p>'}</div>
     <div class="acts"><button type="button" class="btn" id="cd-list">목록에서 보기</button><span class="grow"></span><button type="button" class="btn" id="cd-close">닫기</button></div></div>`;
   dlg.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{ const e=list.find(x=>x.id===b.dataset.edit); if(e){ dlgBack=()=>openCatDetail(t,c,ym); openEntry(e); } });
   $("#cd-close").onclick=closeDlg;
