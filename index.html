@@ -1073,7 +1073,7 @@ function openEntry(e, copy){
   const evBoxHTML=`<div class="evbox"><label class="chk"><input type="checkbox" id="e-evon"${evOn0?" checked":""}> 이벤트 항목</label><div id="e-evwrap" class="chips" style="margin-top:8px;${evOn0?"":"display:none"}" role="group" aria-label="이벤트">${evChips}${evList.length>5?`<button type="button" class="linkbtn" id="e-evmore">더보기 (${evList.length-5})</button>`:""}<button type="button" class="linkbtn" id="e-evnew">＋ 새 이벤트</button><div id="e-evadd" style="display:none;width:100%;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px"><label class="field">이벤트 이름<input id="e-evname" type="text" placeholder="예: 제주도 가족여행" autocomplete="off"></label><label class="field">종류<select id="e-evkind"><option>여행</option><option>경조사</option><option>기타</option></select></label><div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="btn sm" id="e-evcancel">취소</button><button type="button" class="btn sm primary" id="e-evsave">저장</button></div></div></div></div>`;
   const suggHTML=()=>{ const sg={}; for(const x of all()) if(x.t===st.t && x.c===st.c && x.m) sg[x.m]=(sg[x.m]||0)+1;
     return Object.entries(sg).sort((a,b)=>b[1]-a[1]).slice(0,30).map(x=>`<option value="${esc(x[0])}"></option>`).join(""); };
-  dlg.innerHTML=`<form class="dlg" id="ef" autocomplete="off"><h3>${isNew?"내역 입력":"내역 수정"}</h3>
+  dlg.innerHTML=`<form class="dlg wide" id="ef" autocomplete="off"><h3>${isNew?"내역 입력":"내역 수정"}</h3>
     <div class="seg" role="group" aria-label="거래형태">${TYPES.map(t=>`<button type="button" data-t="${t}" aria-pressed="${t===st.t}">${t}</button>`).join("")}</div>
     <div class="chips" role="group" aria-label="카테고리" id="e-cats">${catHTML()}</div>
     <label class="field">금액 (환불은 − 로)<input id="e-a" name="entry-amount-field" class="amt-in num" type="text" inputmode="none" readonly data-num="1" autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" value="${e&&e.a!==""&&e.a!=null?won(copy?e.a:e.a):""}" placeholder="₩0" autocomplete="off"></label>
@@ -1315,7 +1315,7 @@ function openMonthPicker(){
   const minY=Math.min(new Date().getFullYear(), ...(years.length?years:[Y])), maxY=new Date().getFullYear()+1;
   const out={}, inc={}; for(const e of all()){ const k=ymOf(e.d); if(OUT.has(e.t)) out[k]=(out[k]||0)+e.a; if(e.t==="수입") inc[k]=(inc[k]||0)+e.a; }
   const draw=()=>{
-    dlg.innerHTML=`<div class="dlg"><h3>어느 달을 볼까요?</h3>
+    dlg.innerHTML=`<div class="dlg wide"><h3>어느 달을 볼까요?</h3>
       <div class="ynav"><button class="icon-btn" type="button" id="py" aria-label="이전 해"${Y<=minY?" disabled":""}>‹</button><b>${Y}년</b><button class="icon-btn" type="button" id="ny" aria-label="다음 해"${Y>=maxY?" disabled":""}>›</button></div>
       <div class="mgrid">${Array.from({length:12},(_,i)=>{ const k=`${Y}-${pad(i+1)}`, o=out[k]||0, has=o||inc[k];
         return `<button type="button" data-ym="${k}" class="${has?"":"empty"} ${k===nowYM?"now":""}" aria-current="${k===S.ym}"><span class="mm">${i+1}월</span><span class="ms num">${has?"지출 "+wonS(o):"내역 없음"}</span></button>`; }).join("")}</div>
@@ -1331,7 +1331,7 @@ function openBulk(d0){
   const date0 = d0 || (ymOf(today())===S.ym?today():S.ym+"-01");
   const catOpts=t=>catsOf(t).map(x=>`<option>${esc(x.c)}</option>`).join("");
   const rowHTML=dv=>`<div class="brow"><div class="brow-top"><input class="bd" type="date" value="${esc(dv)}" aria-label="날짜"><select class="bt" aria-label="거래형태">${TYPES.map(t=>`<option>${t}</option>`).join("")}</select><button type="button" class="icon-btn bdel" aria-label="이 줄 삭제">×</button></div><div class="brow-bot"><select class="bc" aria-label="카테고리">${catOpts("변동지출")}</select><input class="bm" name="bulk-memo-field" type="text" placeholder="상세내역" autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" aria-label="상세내역"><input class="ba" name="bulk-amount-field" type="text" inputmode="none" readonly data-num="1" placeholder="₩0" autocomplete="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" aria-label="금액"></div></div>`;
-  dlg.innerHTML=`<form class="dlg" id="bf" autocomplete="off"><h3>여러 건 한번에 입력</h3>
+  dlg.innerHTML=`<form class="dlg wide" id="bf" autocomplete="off"><h3>여러 건 한번에 입력</h3>
     <div id="b-rows" class="brows">${rowHTML(date0)}</div>
     <button type="button" class="btn sm" id="b-add">＋ 한 줄 추가</button>
     <div class="evbox"><label class="chk"><input type="checkbox" id="b-evon"> 이벤트 항목 (아래 모든 줄에 적용)</label><div id="b-evwrap" class="chips" style="margin-top:8px;display:none">${(S.events||[]).map(x=>`<button type="button" class="evc" data-ev="${esc(x.id)}" aria-pressed="false">${esc(x.name)}</button>`).join("")}<button type="button" class="linkbtn" id="b-evnew">＋ 새 이벤트</button><div id="b-evadd" style="display:none;width:100%;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px"><label class="field">이벤트 이름<input id="b-evname" type="text" placeholder="예: 제주도 가족여행" autocomplete="off"></label><label class="field">종류<select id="b-evkind"><option>여행</option><option>경조사</option><option>기타</option></select></label><div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="btn sm" id="b-evcancel">취소</button><button type="button" class="btn sm primary" id="b-evsave">저장</button></div></div></div></div>
@@ -1441,7 +1441,7 @@ function openForecast(pick){
 }
 function openPlanAdd(){
   const cur=ymOf(today()), fy=S.fcYm||S.ym, d0 = fy>cur ? fy+"-01" : today();
-  dlg.innerHTML=`<form class="dlg" id="pf"><h3>예정 일정 추가</h3>
+  dlg.innerHTML=`<form class="dlg wide" wide id="pf"><h3>예정 일정 추가</h3>
     <label class="field">날짜<input type="date" id="pl-d" value="${d0}"></label>
     <label class="field">거래형태<select id="pl-t">${TYPES.map(t=>`<option${t==="수입"?" selected":""}>${t}</option>`).join("")}</select></label>
     <label class="field">카테고리<select id="pl-c">${recCatOpts("수입","")}</select></label>
@@ -1459,7 +1459,7 @@ function openPlanAdd(){
   if(!dlg.open) dlg.showModal();
 }
 function openRecAdd(){
-  dlg.innerHTML=`<form class="dlg" id="rf2"><h3>고정항목 추가</h3>
+  dlg.innerHTML=`<form class="dlg wide" wide id="rf2"><h3>고정항목 추가</h3>
     <label class="field">거래형태<select id="ra-t">${TYPES.map(t=>`<option${t==="고정지출"?" selected":""}>${t}</option>`).join("")}</select></label>
     <label class="field">카테고리<select id="ra-c">${recCatOpts("고정지출","")}</select></label>
     <label class="field">상세내역<input type="text" id="ra-m" placeholder="예: 통신비 · 폰(용)"></label>
@@ -1476,7 +1476,7 @@ function openRecAdd(){
 }
 function openRecurring(){
   const rec=cfg().recurring, d0=S.ym+"-01";
-  dlg.innerHTML=`<form class="dlg" id="rf"><h3>고정항목 일괄입력</h3>
+  dlg.innerHTML=`<form class="dlg wide" wide id="rf"><h3>고정항목 일괄입력</h3>
     <label class="field">입력할 날짜<input type="date" id="r-d" value="${d0}"></label>
     <div class="reclist">${rec.map((x,i)=>`<label><input type="checkbox" id="rc-${i}" checked><span><span class="chip t-${esc(x.t)}">${esc(x.c)}</span> ${esc(x.m)}</span><input type="text" inputmode="none" readonly data-num="1" id="rv-${i}" value="${won(x.a)}" class="num" aria-label="${esc(x.m)} 금액"></label>`).join("")}</div>
     <div class="acts"><span class="grow small muted" id="r-sum"></span><button type="button" class="btn" id="r-cancel">닫기</button><button type="submit" class="btn primary">입력하기</button></div></form>`;
