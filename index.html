@@ -1222,7 +1222,7 @@ function openEventForm(ev, back){
   const isNew=!ev, kinds=["여행","경조사","기타"];
   const kv=ev?ev.kind:"여행";
   const kindOpts=[...new Set([...kinds, ...(kv?[kv]:[])])].map(k=>`<option${k===kv?" selected":""}>${esc(k)}</option>`).join("");
-  dlg.innerHTML=`<form class="dlg" id="evf"><h3>${isNew?"이벤트 만들기":"이벤트 수정"}</h3>
+  dlg.innerHTML=`<form class="dlg wide" id="evf"><h3>${isNew?"이벤트 만들기":"이벤트 수정"}</h3>
     <label class="field">이름<input id="ev-name" type="text" value="${esc(ev?ev.name:"")}" placeholder="예: 제주도 가족여행, 첫째 돌잔치"></label>
     <label class="field">종류<select id="ev-kind">${kindOpts}</select></label>
     <label class="field">메모<input id="ev-memo" type="text" value="${esc(ev?ev.memo:"")}"></label>
