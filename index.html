@@ -1405,7 +1405,8 @@ function forecastCalc(ym){
   const sg=k=> k.split("|")[0]==="수입" ? 1 : -1;
   // 이번 달: 예상 금액에서 이미 입력한 금액을 뺀 나머지만 반영 (아직 입력 안 된 고정항목도 포함)
   const spent={}; for(const e of monthList(cur)){ const k=e.t+"|"+e.c; spent[k]=(spent[k]||0)+e.a; }
-  let remainNow=0; for(const k of keys) remainNow+=sg(k)*Math.max(0, expOf(k)-(spent[k]||0));
+  // 변동지출 예산의 남은 금액은 이번 달에 쓸 돈으로 보지 않음 (고정항목은 아직 입력 안 된 만큼 반영)
+  let remainNow=0; for(const k of keys){ if(k.startsWith("변동지출|") && fixed[k]===undefined) continue; remainNow+=sg(k)*Math.max(0, expOf(k)-(spent[k]||0)); }
   // 이후 달: 예상 금액 전액을 매달 반영
   let futureMonths=0; for(let m=addYM(cur,1); m<=ym; m=addYM(m,1)) futureMonths++;
   let perMonth=0; for(const k of keys) perMonth+=sg(k)*expOf(k);
