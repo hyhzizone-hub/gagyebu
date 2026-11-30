@@ -152,6 +152,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .dlg .acts{display:flex;gap:8px;flex-wrap:wrap}
 .dlg .acts .grow{flex:1}
 .dlg.evd{width:100%;max-height:92vh;overflow:hidden}
+.dlg.wide{width:100%}
+dialog:has(.wide){overflow-y:auto}
 dialog:has(.evd){overflow:hidden}
 .dlg.evd .alist{flex:1 1 auto;min-height:160px;height:auto;max-height:none;overflow:auto}
 .dlg.evd .acts{flex:none}
@@ -1415,11 +1417,11 @@ function openForecast(pick){
   const ym=pick||S.fcYm||S.ym; S.fcYm=ym; const cur=ymOf(today());
   const head=`<div class="fc-head"><button type="button" class="icon-btn" data-fcm="-1" aria-label="이전 달">‹</button><input type="month" id="fc-m" value="${ym}" class="fc-month" aria-label="예상 잔고 기준 달"><button type="button" class="icon-btn" data-fcm="1" aria-label="다음 달">›</button></div>`;
   const bindHead=()=>{ dlg.querySelectorAll("[data-fcm]").forEach(b=>b.onclick=()=>openForecast(addYM(ym,+b.dataset.fcm))); const mi=$("#fc-m"); if(mi) mi.onchange=()=>{ if(mi.value) openForecast(mi.value); }; };
-  if(ym<cur){ dlg.innerHTML=`<div class="dlg"><h3>예상 잔고</h3>${head}<p class="small muted">이번 달 이후의 달만 계산해요. 지난 달은 실제 잔고를 보세요.</p><div class="acts"><span class="grow"></span><button type="button" class="btn" id="fc-close">닫기</button></div></div>`; bindHead(); $("#fc-close").onclick=closeDlg; if(!dlg.open) dlg.showModal(); return; }
+  if(ym<cur){ dlg.innerHTML=`<div class="dlg wide"><h3>예상 잔고</h3>${head}<p class="small muted">이번 달 이후의 달만 계산해요. 지난 달은 실제 잔고를 보세요.</p><div class="acts"><span class="grow"></span><button type="button" class="btn" id="fc-close">닫기</button></div></div>`; bindHead(); $("#fc-close").onclick=closeDlg; if(!dlg.open) dlg.showModal(); return; }
   const f=forecastCalc(ym), [y,mm]=ym.split("-").map(Number);
   const shown=f.plans.filter(p=>p.d.slice(0,7)===ym);
   const list=shown.length ? shown.map(p=>`<div class="fc-row"><span class="small muted">${esc(p.d.slice(5).replace("-","/"))}</span><span class="memo2">${esc(p.m||p.c)}</span><span class="num" style="font-weight:600;color:var(${p.t==="수입"?"--inc":"--exp"})">${p.t==="수입"?"+":"−"}${won(p.a)}</span><button type="button" class="icon-btn" data-fcdel="${esc(p.id)}" aria-label="삭제">×</button></div>`).join("") : '<p class="small muted">예정 일정이 없어요.</p>';
-  dlg.innerHTML=`<div class="dlg"><h3>예상 잔고</h3>${head}
+  dlg.innerHTML=`<div class="dlg wide"><h3>예상 잔고</h3>${head}
     <div class="fc-big num" style="color:var(${f.total<0?"--exp":"--ink"})">${won(f.total)}</div>
     <div class="small muted" style="margin-top:-6px">${y}년 ${mm}월 말 기준</div>
     <div class="fc-sum">
