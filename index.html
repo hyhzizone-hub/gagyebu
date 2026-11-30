@@ -154,7 +154,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .dlg.evd{width:100%;max-height:92vh;overflow-y:auto}
 dialog:has(.evd){overflow:hidden}
 .dlg.evd .alist{height:auto;max-height:none;overflow:visible}
-.dlg.evd .acts{position:sticky;bottom:0;background:var(--surface);padding:10px 0 4px;margin-top:4px}
+.dlg.evd .acts{position:sticky;bottom:0;margin:4px -16px -20px;padding:12px 16px 20px;background:var(--surface);border-top:1px solid var(--line)}
 .amt-in{font-size:24px!important;font-weight:700;text-align:right}
 .edit-grid{display:grid;grid-template-columns:1fr 110px auto;gap:6px;align-items:center}
 .edit-grid.rec{grid-template-columns:88px 1fr 100px auto}
@@ -1207,7 +1207,7 @@ function openEventDetail(id, yArg){
     <div class="sumline"><span><b>${L.length}건</b></span><span>지출 <b class="num">${won(spend)}</b></span><span>수입 <b class="num">${won(sumT("수입"))}</b></span></div>
     ${catH?`<div class="card" style="display:flex;flex-direction:column;gap:6px">${catH}</div>`:""}
     <div class="alist">${rows||'<p class="small muted">이 기간에 묶인 내역이 없어요. 입력 창에서 이벤트 항목을 체크하면 여기에 모여요.</p>'}</div>
-    <div class="acts"><button type="button" class="btn" id="ev-edit">이벤트 수정</button><span class="grow"></span><button type="button" class="btn" id="ev-close">닫기</button></div></div>`;
+    <div class="acts"><button type="button" class="btn primary" id="ev-edit">이벤트 수정</button><span class="grow"></span><button type="button" class="btn" id="ev-close">닫기</button></div></div>`;
   $("#ev-edit").onclick=()=>openEventForm(ev, ()=>openEventDetail(id, Y));
   dlg.querySelectorAll("[data-dy]").forEach(b=>b.onclick=()=>openEventDetail(id, b.dataset.dy==="all"?null:b.dataset.dy));
   dlg.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{ const e=L.find(x=>x.id===b.dataset.edit); if(e){ dlgBack=()=>setTimeout(()=>openEventDetail(id, Y),0); openEntry(e); } });
