@@ -340,6 +340,10 @@ details.fold[open] summary::after{transform:rotate(-90deg)}
 .arow:last-child{border-bottom:0}
 @media (max-width:400px){.tile .v{font-size:16px}.brow{grid-template-columns:60px 1fr auto}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* 하단 버튼 배경을 달력 아이콘 색(surface)과 맞춤 */
+.bottombar .pnav{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.bottombar .fab{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+:root .bottombar .fab{color:var(--ink)}
 </style>
 </head>
 <body>
