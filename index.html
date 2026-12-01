@@ -837,7 +837,7 @@ function openCmpTable(){
   dlg.innerHTML=`<div class="dlg wide"><h3>${Y}년 월별 비교 · ${CT}</h3><div id="cmp-body">${cmpHTMLCache||"<p class=\"muted\">내역이 없어요</p>"}</div><div class="acts"><span class="grow"></span><button type="button" class="btn" id="cmp-close">닫기</button></div></div>`;
   $("#cmp-close").onclick=closeDlg;
   dlg.querySelectorAll('[data-pill="cmpT"]').forEach(b=>b.onclick=()=>{ S.cmpT=b.dataset.v; render(); openCmpTable(); });
-  dlg.querySelectorAll("[data-cmpc]").forEach(b=>b.onclick=()=>openCatDetail(S.cmpT||"수입", b.dataset.cmpc, `${Y}-${pad(+b.dataset.cmpm)}`));
+  dlg.querySelectorAll("[data-cmpc]").forEach(b=>b.onclick=()=>{ openCatDetail(S.cmpT||"수입", b.dataset.cmpc, `${Y}-${pad(+b.dataset.cmpm)}`); dlgBack=()=>openCmpTable(); });
   if(!dlg.open) dlg.showModal();
 }
 function trendChart(Ys){
@@ -1371,7 +1371,7 @@ function openCatDetail(t,c,ymArg){
     <div class="acts"><button type="button" class="btn" id="cd-list">목록에서 보기</button><span class="grow"></span><button type="button" class="btn" id="cd-close">닫기</button></div></div>`;
   dlg.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{ const e=list.find(x=>x.id===b.dataset.edit); if(e){ dlgBack=()=>openCatDetail(t,c,ym); openEntry(e); } });
   $("#cd-close").onclick=closeDlg;
-  $("#cd-list").onclick=()=>{ closeDlg(); Object.assign(S.f,{period:"custom", from:ym+"-01", to:`${ym}-${pad(new Date(y,mm,0).getDate())}`, t, c, q:"", limit:200}); location.hash="#list"; };
+  $("#cd-list").onclick=()=>{ dlgBack=null; closeDlg(); Object.assign(S.f,{period:"custom", from:ym+"-01", to:`${ym}-${pad(new Date(y,mm,0).getDate())}`, t, c, q:"", limit:200}); location.hash="#list"; };
   if(!dlg.open) dlg.showModal();
 }
 function openMonthPicker(){
