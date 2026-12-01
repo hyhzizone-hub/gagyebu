@@ -987,7 +987,7 @@ function bind(){
   on("prev",()=>{ S.ym=addYM(S.ym,-1); render(); });
   on("mpick",openMonthPicker);
   $("#mcal").onclick=openMonthPicker;
-  $("#pnav").querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{ S.ym=addYM(S.ym,+b.dataset.pm); render(); });
+  $("#pnav").querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{ S.ym=addYM(S.ym,(S.view==="stats"?12:1)*+b.dataset.pm); render(); });
   $("#thism").onclick=()=>{ S.ym=ymOf(today()); render(); };
   on("next",()=>{ S.ym=addYM(S.ym,1); render(); });
   on("now",()=>{ S.ym=ymOf(today()); render(); });
