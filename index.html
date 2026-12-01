@@ -215,6 +215,8 @@ dialog:has(.evd){overflow:hidden}
 .chev{grid-column:2;grid-row:1/3;font-size:22px;line-height:1;color:var(--muted)}
 .rec-total{display:flex;justify-content:space-between;align-items:baseline;padding:10px 2px;margin-top:4px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .rec-total b{color:var(--ink);font-size:15px;font-weight:700}
+.rec-total b.rt-inc{color:var(--inc)} .rec-total b.rt-exp{color:var(--exp)}
+.rec-gh b.t-수입{color:var(--inc)} .rec-gh b.t-변동지출{color:var(--exp)} .rec-gh b.t-고정지출{color:var(--fix)} .rec-gh b.t-재테크{color:var(--inv)}
 .fc-head{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 8px}
 .fc-month{font-size:16px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .fc-big{font-size:28px;font-weight:700;margin:6px 0 10px}
@@ -924,12 +926,14 @@ function vSettings(){
   const recRow=(x,i)=>`<div class="rec-item"><div class="rec-r1"><select data-rt="${i}" id="rt-${i}" aria-label="거래형태">${TYPES.map(t=>`<option${t===x.t?" selected":""}>${t}</option>`).join("")}</select><select id="rc-${i}" aria-label="카테고리">${recCatOpts(x.t,x.c)}</select><select id="rd-${i}" aria-label="반영일">${dayOpts(x.d||1)}</select></div><div class="rec-r2"><input type="text" id="rm-${i}" value="${esc(x.m)}" placeholder="상세내역" aria-label="상세내역"><input type="text" inputmode="numeric" id="ra-${i}" value="${won(x.a)}" class="num" style="text-align:right" aria-label="금액"><button class="btn sm danger" data-delrec="${i}" type="button"${dis}>삭제</button></div></div>`;
   const recT={}; c.recurring.forEach((x,i)=>{ const k=x.t||"고정지출"; (recT[k]=recT[k]||[]).push([x,i]); });
   TYPES.forEach(k=>{ const items=recT[k]; if(!items) return; const sum=items.reduce((a,[x])=>a+(+x.a||0),0), key="rec2|"+k, open=(key in S.gs)?S.gs[key]:false;
-    h+=`<details class="rec-grp" data-g="${key}"${open?" open":""}><summary class="rec-gh"><b>${k}</b><span class="num">${items.length}개 · ${won(sum)}</span></summary><div class="rec-gb">${items.map(([x,i])=>recRow(x,i)).join("")}</div></details>`; });
+    h+=`<details class="rec-grp catgrp" data-g="${key}"${open?" open":""}><summary class="rec-gh"><b class="t-${k}">${k}</b><span class="num t-${k}">${items.length}개 · ${won(sum)}</span></summary><div class="rec-gb">${items.map(([x,i])=>recRow(x,i)).join("")}</div></details>`; });
   const LN0=S.loan||{rate:0,monthly:0,auto:false}, hasLoan=LN0.monthly>0;
   h+= hasLoan
     ? `<button class="rec-loan" data-act="loan" type="button"${dis} style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-top:8px;padding:10px 12px;border:0;border-radius:10px;background:var(--accent-soft);color:var(--ink);font:inherit;text-align:left;cursor:pointer"><span><b>주담대</b> <span class="muted small">금리 ${LN0.rate||0}% · ${LN0.auto?"매달 1일 자동":"수동"}</span></span><span class="num">${won(LN0.monthly)}</span></button>`
     : `<button class="btn sm" data-act="loan" type="button"${dis}>＋ 주담대</button>`;
-  { const recTot=c.recurring.reduce((a,x)=>a+(+x.a||0),0), tot=recTot+(hasLoan?LN0.monthly:0); h+=`<div class="rec-total num"><span>고정항목 합계 (${c.recurring.length}개${hasLoan?" + 주담대":""})</span><b>${won(tot)}</b></div>`; }
+  { const inc=c.recurring.filter(x=>x.t==="수입"), exp=c.recurring.filter(x=>x.t!=="수입");
+    const incS=inc.reduce((a,x)=>a+(+x.a||0),0), expS=exp.reduce((a,x)=>a+(+x.a||0),0)+(hasLoan?LN0.monthly:0), expN=exp.length+(hasLoan?1:0);
+    h+=`<div class="rec-total num"><span>수입 합계 (${inc.length}개)</span><b class="rt-inc">${won(incS)}</b></div><div class="rec-total num"><span>지출 합계 (${expN}개${hasLoan?" · 주담대 포함":""})</span><b class="rt-exp">${won(expS)}</b></div>`; }
   h+=`<button class="btn sm" data-act="addrec" type="button"${dis}>＋ 고정항목</button><p class="note">거래형태와 카테고리는 목록에서 고르고, 상세내역은 직접 적어요. 예: 통신비 · 폰(용)</p></div>`;
   h+=`<!--S:base--><div class="card"><h2>기초자산<span class="sp"></span><button class="btn sm primary" data-act="save-base" type="button"${dis}>저장</button></h2>`;
   c.base.forEach((x,i)=>{ h+=`<div class="edit-grid base" style="margin-bottom:6px"><input type="text" id="bn-${i}" value="${esc(x.n)}" aria-label="항목"><input type="text" inputmode="numeric" id="ba-${i}" value="${won(x.a)}" class="num" style="text-align:right" aria-label="금액"><button class="btn sm danger" data-delbase="${i}" type="button"${dis}>삭제</button></div>`; });
