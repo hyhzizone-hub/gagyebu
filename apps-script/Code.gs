@@ -162,10 +162,11 @@ function categories_(me) {
 function recurring_(me) {
   const T = table_(SHEETS.rec), out = [];
   const id = T.col('ID'), t = T.col('거래형태'), c = T.col('카테고리'), m = T.col('상세내역'), a = T.col('금액'), w = T.col('작성자_이메일');
+  const dC = T.has('반영일') ? T.col('반영일') : -1;
   for (let i = 1; i < T.values.length; i++) {
     const r = T.values[i];
     if (!isMine_(me, r[w]) || !r[c]) continue;
-    out.push({ id: String(r[id]), t: String(r[t]), c: String(r[c]), m: String(r[m]), a: Number(r[a]) || 0 });
+    out.push({ id: String(r[id]), t: String(r[t]), c: String(r[c]), m: String(r[m]), a: Number(r[a]) || 0, d: dC >= 0 ? (Number(r[dC]) || 1) : 1 });
   }
   return out;
 }
@@ -381,8 +382,15 @@ function saveCategories_(me, req) {
   saveList_(me, SHEETS.cat, req.items || [], 'ID', { t: '거래형태', c: '카테고리', b: '예상금액' }, function (it) { return it.id; });
   return categories_(me);
 }
+/* 고정항목 반영일: '자동입력' 시트에 '반영일' 열이 없으면 맨 뒤에 추가 */
+function ensureRecDay_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEETS.rec);
+  const head = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); }) : [];
+  if (head.indexOf('반영일') < 0) sh.getRange(1, head.length + 1).setValue('반영일');
+}
 function saveRecurring_(me, req) {
-  saveList_(me, SHEETS.rec, req.items || [], 'ID', { t: '거래형태', c: '카테고리', m: '상세내역', a: '금액' }, function (it) { return it.id; });
+  ensureRecDay_();
+  saveList_(me, SHEETS.rec, req.items || [], 'ID', { t: '거래형태', c: '카테고리', m: '상세내역', a: '금액', d: '반영일' }, function (it) { return it.id; });
   return recurring_(me);
 }
 function saveBase_(me, req) {
@@ -391,11 +399,13 @@ function saveBase_(me, req) {
   return base_(me);
 }
 
-/* ---------- 매달 1일 0시 자동입력 (트리거) ---------- */
+/* ---------- 매일 0시 자동입력 (트리거): 반영일이 지난 고정항목을 이번 달에 넣어요 ---------- */
 function autoRecurring_() {
   withLock_(function () {
-    const ym = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM');
+    const now = new Date(), ym = Utilities.formatDate(now, tz_(), 'yyyy-MM'), today = Number(Utilities.formatDate(now, tz_(), 'd'));
+    const lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
     const R = table_(SHEETS.rec), T = table_(SHEETS.tx); autoLoan_(ym);
+    const dC = R.has('반영일') ? R.col('반영일') : -1;
     const rc = { t: R.col('거래형태'), c: R.col('카테고리'), m: R.col('상세내역'), a: R.col('금액'), w: R.col('작성자_이메일') };
     const tc = { id: T.col('ID'), d: T.col('날짜'), t: T.col('거래형태'), c: T.col('카테고리'), m: T.col('상세내역'), a: T.col('금액'), w: T.col('작성자_이메일') };
     const have = {};
@@ -409,16 +419,18 @@ function autoRecurring_() {
       const r = R.values[i];
       if (!r[rc.c] || r[rc.a] === '') continue;
       const owner = String(r[rc.w]).trim().toLowerCase(), t = String(r[rc.t]), c = String(r[rc.c]), m = String(r[rc.m]), a = Number(r[rc.a]) || 0;
+      const day = Math.min(dC >= 0 ? (Number(r[dC]) || 1) : 1, lastDay);
+      if (day > today) continue;
       const k = [owner, t, c, m, a].join('|');
       if (have[k]) continue;
       have[k] = true;
-      items.push({ owner: owner, t: t, c: c, m: m, a: a });
+      items.push({ owner: owner, t: t, c: c, m: m, a: a, day: day });
     }
     if (!items.length) return;
     const sel = T.has('선택') ? T.col('선택') : -1, yr = T.has('연도') ? T.col('연도') : -1;
     const rows = items.map(function (x) {
       const row = new Array(T.head.length).fill('');
-      row[tc.id] = newId_(); row[tc.d] = toDate_(ym + '-01'); row[tc.t] = x.t; row[tc.c] = x.c; row[tc.m] = x.m; row[tc.a] = x.a; row[tc.w] = x.owner;
+      row[tc.id] = newId_(); row[tc.d] = toDate_(ym + '-' + pad_(x.day)); row[tc.t] = x.t; row[tc.c] = x.c; row[tc.m] = x.m; row[tc.a] = x.a; row[tc.w] = x.owner;
       if (sel >= 0) row[sel] = false;
       if (yr >= 0) row[yr] = Number(ym.slice(0, 4));
       return row;
@@ -428,11 +440,11 @@ function autoRecurring_() {
     if (yr >= 0) T.sh.getRange(start, yr + 1, rows.length, 1).setFormulaR1C1('=YEAR(SUBSTITUTE(RC[' + (tc.d - yr) + '], ".", "-"))');
   });
 }
-/* 한 번만 실행: 편집기에서 이 함수를 선택해 ▶ 실행하면 매달 1일 0시 트리거가 생깁니다 */
+/* 한 번만 실행: 편집기에서 이 함수를 선택해 ▶ 실행하면 매일 0시 트리거가 생깁니다 (기존 1일 트리거는 자동으로 지워요) */
 function 자동입력_트리거설치() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'autoRecurring_') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('autoRecurring_').timeBased().onMonthDay(1).atHour(0).create();
-  Logger.log('매달 1일 0시 자동입력 트리거를 설치했어요');
+  ScriptApp.newTrigger('autoRecurring_').timeBased().everyDays(1).atHour(0).create();
+  Logger.log('매일 0시 자동입력 트리거를 설치했어요');
 }
 
 /* ---------- 설치 확인용: 편집기에서 이 함수를 실행해 보세요 ---------- */

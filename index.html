@@ -586,7 +586,11 @@ function render(){
 function monthList(ym){ return (S.months[ym]||[]).slice().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0); }
 function cashNow(){ const c=assetNow().find(x=>x.cash); return c?c.now:0; }
 /* 고정항목 중 이 달에 아직 없는 것 (이름·상세내역 기준) */
-function recMissing(list){ return cfg().recurring.filter(x=>x.c && !list.some(e=>e.t===x.t && e.c===x.c && (e.m||e.c)===(x.m||x.c))); }
+/* 고정항목 반영일: 지정한 날(짧은 달은 말일)부터 이번 달에 자동으로 들어가요 */
+function dueDay(x, ym){ const [y,mo]=ym.split("-").map(Number); return Math.min(x.d||1, new Date(y,mo,0).getDate()); }
+function recDue(x, ym){ const cur=ymOf(today()); if(ym<cur) return true; if(ym>cur) return false; return dueDay(x,ym) <= +today().slice(8,10); }
+function dayOpts(sel){ return [...Array(31)].map((_,k)=>`<option value="${k+1}"${k+1===sel?" selected":""}>${k+1}일</option>`).join(""); }
+function recMissing(list, ym){ ym=ym||S.ym; return cfg().recurring.filter(x=>x.c && recDue(x,ym) && !list.some(e=>e.t===x.t && e.c===x.c && (e.m||e.c)===(x.m||x.c))); }
 /* 상세내역이 같은 과거 내역에서 가장 많이 쓴 거래형태·카테고리 */
 function suggestCat(m){
   const key=(m||"").trim().toLowerCase(); if(!key) return null;
@@ -630,10 +634,10 @@ function vMonth(){
   <div class="card hero"><div class="hero-top"><span class="k">이번 달 잔고</span><button class="btn sm" data-act="forecast" type="button">예상 잔고</button><button class="btn sm" data-act="toggleavg" type="button">${S.hideAvg?"평균 보기":"평균 가리기"}</button><button class="btn sm" data-act="now" type="button"${ymOf(today())===S.ym?" disabled":""}>이번 달로</button></div><span class="big num" style="color:var(${left>0?"--inc":left<0?"--exp":"--ink"})">${won(left)}</span>
     <small class="bal-avg num" style="display:flex;justify-content:space-between;gap:8px"><span>${pyLblS} ${won(pyBal)}</span>${S.hideAvg?"":`<span>평균 ${won(avgBal)}</span>`}</small>
     <div class="minis">${(()=>{ const PA=prevAvgs(ym).tavg; const cells=[["수입",s.수입,PA["수입"]||0,"--inc",pmS.수입],["지출",out,(PA["변동지출"]||0)+(PA["고정지출"]||0),"--exp",pmS.변동지출+pmS.고정지출],["재테크",s.재테크,PA["재테크"]||0,"--inv",pmS.재테크]]; return cells.map(([k,v,av,c,pv])=>`<span class="mini"><span><i class="dot" style="background:var(${c})"></i>${k} <b class="num">${won(v)}</b> <small class="num" style="white-space:nowrap">${pyLblS} ${won(pv)}${S.hideAvg?"":` · 평균 ${won(av)}`}</small></span></span>`).join(""); })()}</div></div>`;
-  if(cfg().recurring.length){ const miss=recMissing(list);
+  if(cfg().recurring.length){ const miss=recMissing(list, ym);
     h+= miss.length
       ? `<div class="slim"><span>고정항목 ${miss.length}개가 아직 없어요</span>${S.canWrite?`<button class="btn sm primary" data-act="fillrec" type="button">빠진 항목 넣기</button>`:""}</div>`
-      : `<div class="slim"><span class="muted">고정항목 ${cfg().recurring.length}개가 모두 반영됐어요</span></div>`; }
+      : `<div class="slim"><span class="muted">고정항목 ${cfg().recurring.filter(x=>recDue(x,ym)).length}개가 모두 반영됐어요</span></div>`; }
   if(ym===ymOf(today())) h+=prevCard(ym);
   h+=`<div class="sect">카테고리별 월간 합계</div>${list.length?catSummary(list,y,"월간"):`<div class="card empty">이 달에 입력된 내역이 없어요.</div>`}`;
   return h;
@@ -915,7 +919,7 @@ function vSettings(){
   }
   h+=`<p class="note">이름을 바꿔도 지난 내역의 카테고리는 그대로예요.</p></div>`;
   h+=`<!--S:rec--><div class="card"><h2>고정항목 (자동입력)<span class="sp"></span><button class="btn sm primary" data-act="save-rec" type="button"${dis}>저장</button></h2>`;
-  const recRow=(x,i)=>`<div class="rec-item"><div class="rec-r1"><select data-rt="${i}" id="rt-${i}" aria-label="거래형태">${TYPES.map(t=>`<option${t===x.t?" selected":""}>${t}</option>`).join("")}</select><select id="rc-${i}" aria-label="카테고리">${recCatOpts(x.t,x.c)}</select></div><div class="rec-r2"><input type="text" id="rm-${i}" value="${esc(x.m)}" placeholder="상세내역" aria-label="상세내역"><input type="text" inputmode="numeric" id="ra-${i}" value="${won(x.a)}" class="num" style="text-align:right" aria-label="금액"><button class="btn sm danger" data-delrec="${i}" type="button"${dis}>삭제</button></div></div>`;
+  const recRow=(x,i)=>`<div class="rec-item"><div class="rec-r1"><select data-rt="${i}" id="rt-${i}" aria-label="거래형태">${TYPES.map(t=>`<option${t===x.t?" selected":""}>${t}</option>`).join("")}</select><select id="rc-${i}" aria-label="카테고리">${recCatOpts(x.t,x.c)}</select><select id="rd-${i}" aria-label="반영일">${dayOpts(x.d||1)}</select></div><div class="rec-r2"><input type="text" id="rm-${i}" value="${esc(x.m)}" placeholder="상세내역" aria-label="상세내역"><input type="text" inputmode="numeric" id="ra-${i}" value="${won(x.a)}" class="num" style="text-align:right" aria-label="금액"><button class="btn sm danger" data-delrec="${i}" type="button"${dis}>삭제</button></div></div>`;
   const recT={}; c.recurring.forEach((x,i)=>{ const k=x.t||"고정지출"; (recT[k]=recT[k]||[]).push([x,i]); });
   TYPES.forEach(k=>{ const items=recT[k]; if(!items) return; const sum=items.reduce((a,[x])=>a+(+x.a||0),0), key="rec2|"+k, open=(key in S.gs)?S.gs[key]:false;
     h+=`<details class="rec-grp" data-g="${key}"${open?" open":""}><summary class="rec-gh"><b>${k}</b><span class="num">${items.length}개 · ${won(sum)}</span></summary><div class="rec-gb">${items.map(([x,i])=>recRow(x,i)).join("")}</div></details>`; });
@@ -932,7 +936,7 @@ function vSettings(){
   for(let k=1;k<parts.length;k+=2) secs[parts[k]]=parts[k+1];
   if(!S.setSec || !secs[S.setSec]){
     return `<div class="mnav"><a class="icon-btn" href="#month" aria-label="뒤로" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="label" style="text-align:left">설정</div></div>
-      <div class="menu">${[["cats",SEC.cats,`카테고리 ${c.categories.length}개 · 월 예상금액`],["rec",SEC.rec,`${c.recurring.length}개 항목 · 매달 1일 자동 입력`],["loan",SEC.loan,`금리 ${LN.rate||0}% · 월 ${won(LN.monthly||0)}${LN.auto?" · 자동입력":""}`],["base",SEC.base,`${c.base.length}개 항목 · 대출은 마이너스`],["acct",SEC.acct,esc(S.me?S.me.email:"")]].map(([k,t,d])=>`<button class="menu-row" type="button" data-secgo="${k}"><span class="menu-t">${t}</span><span class="menu-s">${d}</span><span class="chev" aria-hidden="true">›</span></button>`).join("")}</div>`;
+      <div class="menu">${[["cats",SEC.cats,`카테고리 ${c.categories.length}개 · 월 예상금액`],["rec",SEC.rec,`${c.recurring.length}개 항목 · 매달 반영일에 자동 입력`],["loan",SEC.loan,`금리 ${LN.rate||0}% · 월 ${won(LN.monthly||0)}${LN.auto?" · 자동입력":""}`],["base",SEC.base,`${c.base.length}개 항목 · 대출은 마이너스`],["acct",SEC.acct,esc(S.me?S.me.email:"")]].map(([k,t,d])=>`<button class="menu-row" type="button" data-secgo="${k}"><span class="menu-t">${t}</span><span class="menu-s">${d}</span><span class="chev" aria-hidden="true">›</span></button>`).join("")}</div>`;
   }
   return `<div class="mnav"><button class="icon-btn" data-act="setback" type="button" aria-label="설정 메뉴">‹</button><div class="label" style="text-align:left">${SEC[S.setSec]}</div></div>`+secs[S.setSec];
 }
@@ -944,7 +948,7 @@ async function saveLoanSettings(){
 function readCats(){ return cfg().categories.map((x,i)=>{ const n=$("#cn-"+i); if(!n) return {...x}; return {id:x.id, t:x.t, c:n.value.trim(), b:(v=>isNaN(v)||!v?null:v)(parseAmt($("#cb-"+i).value||""))}; }).filter(x=>x.c); }
 function assetNamesAll(){ const set=new Set(["현금"]); cfg().base.forEach(b=>set.add(b.n)); ["아파트","자동차","주담대","빌려준 돈","기타투자"].forEach(n=>set.add(n)); return [...set]; }
 function recCatOpts(t,cur){ const names = t==="자산이동" ? assetNamesAll().filter(n=>n!=="현금").flatMap(n=>["현금>"+n, n+">현금"]) : catsOf(t).map(x=>x.c); if(cur && !names.includes(cur)) names.unshift(cur); return names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join(""); }
-function readRec(){ return cfg().recurring.map((x,i)=>{ const c=($("#rc-"+i)?.value||"").trim(), m=($("#rm-"+i)?.value||"").trim(); return {id:x.id, t:$("#rt-"+i).value, c:c, m:m||c, a:parseAmt($("#ra-"+i).value)||0}; }).filter(x=>x.c); }
+function readRec(){ return cfg().recurring.map((x,i)=>{ const c=($("#rc-"+i)?.value||"").trim(), m=($("#rm-"+i)?.value||"").trim(); return {id:x.id, t:$("#rt-"+i).value, c:c, m:m||c, a:parseAmt($("#ra-"+i).value)||0, d:(+$("#rd-"+i)?.value)||x.d||1}; }).filter(x=>x.c); }
 function readBase(){ return cfg().base.map((x,i)=>({n:($("#bn-"+i)?.value||"").trim(), a:parseAmt($("#ba-"+i).value)||0})).filter(x=>x.n); }
 
 /* ---------- 이벤트 ---------- */
@@ -963,9 +967,9 @@ function bind(){
   on("setback",()=>{ S.setSec=null; render(); });
   m.querySelectorAll("[data-secgo]").forEach(b=>b.onclick=()=>{ S.setSec=b.dataset.secgo; render(); });
   on("rec",openRecurring);
-  on("fillrec", async ()=>{ const miss=recMissing(monthList(S.ym)); if(!miss.length) return;
+  on("fillrec", async ()=>{ const miss=recMissing(monthList(S.ym), S.ym); if(!miss.length) return;
     const w=S.me?S.me.email.split("@")[0]:"", d=S.ym+"-01";
-    const ents=miss.map(x=>({id:newId(), d, t:x.t, c:x.c, m:x.m||x.c, a:x.a, w}));
+    const ents=miss.map(x=>({id:newId(), d:S.ym+"-"+pad(dueDay(x,S.ym)), t:x.t, c:x.c, m:x.m||x.c, a:x.a, w}));
     try{ await putEntries(ents); toast(`${ents.length}건 넣었어요`); }catch(x){ writeErr(x); } });
   on("more",()=>{ S.f.limit+=300; render(); });
   m.querySelectorAll("details.grp, details.rec-grp").forEach(d=>d.addEventListener("toggle",()=>{ S.gs[d.dataset.g]=d.open; }));
@@ -1484,24 +1488,25 @@ function openPlanAdd(){
   if(!dlg.open) dlg.showModal();
 }
 function openRecAdd(){
-  dlg.innerHTML=`<form class="dlg wide" wide id="rf2"><h3>고정항목 추가</h3>
+  dlg.innerHTML=`<form class="dlg wide" id="rf2"><h3>고정항목 추가</h3>
     <label class="field">거래형태<select id="ra-t">${TYPES.map(t=>`<option${t==="고정지출"?" selected":""}>${t}</option>`).join("")}</select></label>
     <label class="field">카테고리<select id="ra-c">${recCatOpts("고정지출","")}</select></label>
+    <label class="field">반영일<select id="ra-d">${dayOpts(1)}</select></label>
     <label class="field">상세내역<input type="text" id="ra-m" placeholder="예: 통신비 · 폰(용)"></label>
     <label class="field">금액<input type="text" inputmode="none" readonly data-num="1" id="ra-amt" value="₩0" class="num" style="text-align:right"></label>
     <div class="acts"><span class="grow"></span><button type="button" class="btn" id="ra-cancel">닫기</button><button type="submit" class="btn primary">추가</button></div></form>`;
   $("#ra-t").onchange=()=>{ $("#ra-c").innerHTML=recCatOpts($("#ra-t").value,""); };
   $("#ra-cancel").onclick=closeDlg;
   $("#rf2").onsubmit=ev=>{ ev.preventDefault();
-    const t=$("#ra-t").value, c=$("#ra-c").value, m=$("#ra-m").value.trim(), a=parseAmt($("#ra-amt").value)||0;
+    const t=$("#ra-t").value, c=$("#ra-c").value, m=$("#ra-m").value.trim(), a=parseAmt($("#ra-amt").value)||0, dd=(+$("#ra-d").value)||1;
     if(!c){ toast("카테고리를 골라 주세요"); return; }
-    closeDlg(); S.cfg={...cfg(), recurring:[...readRec(), {id:"", t, c, m:m||c, a}]}; render(); };
+    closeDlg(); S.cfg={...cfg(), recurring:[...readRec(), {id:"", t, c, m:m||c, a, d:dd}]}; render(); };
   attachPad();
   if(!dlg.open) dlg.showModal();
 }
 function openRecurring(){
   const rec=cfg().recurring, d0=S.ym+"-01";
-  dlg.innerHTML=`<form class="dlg wide" wide id="rf"><h3>고정항목 일괄입력</h3>
+  dlg.innerHTML=`<form class="dlg wide" id="rf"><h3>고정항목 일괄입력</h3>
     <label class="field">입력할 날짜<input type="date" id="r-d" value="${d0}"></label>
     <div class="reclist">${rec.map((x,i)=>`<label><input type="checkbox" id="rc-${i}" checked><span><span class="chip t-${esc(x.t)}">${esc(x.c)}</span> ${esc(x.m)}</span><input type="text" inputmode="none" readonly data-num="1" id="rv-${i}" value="${won(x.a)}" class="num" aria-label="${esc(x.m)} 금액"></label>`).join("")}</div>
     <div class="acts"><span class="grow small muted" id="r-sum"></span><button type="button" class="btn" id="r-cancel">닫기</button><button type="submit" class="btn primary">입력하기</button></div></form>`;
