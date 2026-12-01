@@ -174,6 +174,9 @@ dialog:has(.evd){overflow:hidden}
 .login-card p{margin:0;color:var(--muted);font-size:14px}
 .fab{bottom:calc(76px + env(safe-area-inset-bottom))}
 .pbtn{bottom:calc(76px + env(safe-area-inset-bottom))}
+.pnav{position:fixed;left:max(16px,calc(50% - 364px));bottom:calc(76px + env(safe-area-inset-bottom));display:flex;gap:6px;z-index:5}
+.pnav .pbtn{position:static;left:auto;bottom:auto}
+.pnav .pbtn.arrow{padding:14px 12px}
 .toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:10}
 .reclist label{display:grid;grid-template-columns:auto 1fr 110px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .reclist input[type=text]{border:1px solid var(--line);border-radius:8px;padding:6px 8px;text-align:right;background:var(--surface);width:100%;color:var(--ink)}
@@ -328,7 +331,7 @@ details.fold[open] summary::after{transform:rotate(-90deg)}
   <header class="top"><h1 id="title">우리집 가계부</h1><span class="sync" id="sync">불러오는 중…</span><button class="icon-btn gear" id="refresh" type="button" aria-label="시트에서 새로 불러오기">⟳</button><a class="icon-btn gear" href="#settings" aria-label="설정">⚙</a></header>
   <main id="main"><div class="empty">가계부를 불러오는 중입니다…</div></main>
 </div>
-<button class="pbtn" id="pbtn" type="button" style="display:none"></button>
+<div class="pnav" id="pnav" style="display:none"><button class="pbtn arrow" type="button" data-pm="-1" aria-label="이전 달">‹</button><button class="pbtn" id="pbtn" type="button"></button><button class="pbtn arrow" type="button" data-pm="1" aria-label="다음 달">›</button></div>
 <button class="fab" id="fab" type="button">＋ 입력</button>
 <nav class="tabs"><div class="in">
   <a href="#month" data-v="month">월간</a>
@@ -568,7 +571,7 @@ function render(){
   try{ sessionStorage.setItem("gb-ym", S.ym); }catch{}
   const main=$("#main");
   $("#fab").style.display = (S.db && S.view!=="settings") ? "" : "none";
-  const pb=$("#pbtn"); pb.style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.textContent=`'${S.ym.slice(2,4)}.${S.ym.slice(5,7)} ▾`;
+  const pb=$("#pbtn"); $("#pnav").style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.textContent=`'${S.ym.slice(2,4)}.${S.ym.slice(5,7)} ▾`;
   if(!S.db) return;
   main.innerHTML = ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
   bind();
@@ -949,6 +952,7 @@ function bind(){
   on("prev",()=>{ S.ym=addYM(S.ym,-1); render(); });
   on("mpick",openMonthPicker);
   $("#pbtn").onclick=openMonthPicker;
+  $("#pnav").querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{ S.ym=addYM(S.ym,+b.dataset.pm); render(); });
   on("next",()=>{ S.ym=addYM(S.ym,1); render(); });
   on("now",()=>{ S.ym=ymOf(today()); render(); });
   on("setback",()=>{ S.setSec=null; render(); });
