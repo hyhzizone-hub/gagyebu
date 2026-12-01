@@ -72,7 +72,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 .bottombar .pnav{grid-column:2;margin:0}
 .bottombar .fab{grid-column:3;justify-self:end;margin-left:0}
 .bottombar .fab{position:static;right:auto;bottom:auto;margin-left:auto;box-shadow:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
-.today-tag{font-size:12px;color:var(--muted);text-align:center;margin:0 0 4px}
+.hdr-date{font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap;align-self:center}
 .mcal{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 #main>.cashbar{position:sticky;top:0;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.12)}
 .cashbar .k{font-size:13px;opacity:.85}
@@ -344,7 +344,7 @@ details.fold[open] summary::after{transform:rotate(-90deg)}
 </head>
 <body>
 <div class="app">
-  <header class="top"><h1 id="title">우리집 가계부</h1><span class="sync" id="sync">불러오는 중…</span><button class="icon-btn gear" id="refresh" type="button" aria-label="시트에서 새로 불러오기">⟳</button><a class="icon-btn gear" href="#settings" aria-label="설정">⚙</a></header>
+  <header class="top"><h1 id="title">우리집 가계부</h1><span class="hdr-date" id="hdr-date" aria-label="오늘 날짜"></span><span class="sync" id="sync">불러오는 중…</span><button class="icon-btn gear" id="refresh" type="button" aria-label="시트에서 새로 불러오기">⟳</button><a class="icon-btn gear" href="#settings" aria-label="설정">⚙</a></header>
   <main id="main"><div class="empty">가계부를 불러오는 중입니다…</div></main>
   <div class="bottombar"><div class="mcal" id="mcal" style="display:none" role="img" aria-label="기간"></div><div class="pnav" id="pnav" style="display:none"><button class="pbtn arrow" type="button" data-pm="-1" aria-label="이전 달">‹</button><button class="pbtn arrow thism" id="thism" type="button" aria-label="이번 달" title="이번 달"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></button><button class="pbtn arrow" type="button" data-pm="1" aria-label="다음 달">›</button></div><button class="fab" id="fab" type="button" aria-label="입력" title="입력"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button></div>
 </div>
@@ -589,8 +589,8 @@ function render(){
   $("#fab").style.display = (S.db && S.view!=="settings") ? "" : "none";
   const pb=$("#mcal"); $("#pnav").style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.style.display=$("#pnav").style.display; pb.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'; pb.title=`${S.ym.slice(0,4)}년 ${+S.ym.slice(5,7)}월`; pb.setAttribute('aria-label', pb.title);
   if(!S.db) return;
-  const td=today(), todayTag=(S.view==="month"||S.view==="stats")?`<div class="today-tag">'${td.slice(2,4)}.${td.slice(5,7)}.${td.slice(8,10)}</div>`:"";
-  main.innerHTML = todayTag + ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
+  { const td=today(); $("#hdr-date").textContent=`'${td.slice(2,4)}.${td.slice(5,7)}.${td.slice(8,10)}`; }
+  main.innerHTML = ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
   bind();
 }
 
