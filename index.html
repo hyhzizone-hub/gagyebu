@@ -67,7 +67,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 .app{padding-bottom:calc(46px + env(safe-area-inset-bottom))}
 .bottombar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg)}
 .bottombar .pnav{position:static;left:auto;bottom:auto;box-shadow:none}
-.bottombar .fab{position:static;right:auto;bottom:auto;margin-left:auto;box-shadow:none}
+.bottombar .fab{position:static;right:auto;bottom:auto;margin-left:auto;box-shadow:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .bottombar .thism{width:40px;height:40px;padding:0;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:50%;cursor:pointer}
 #main>.cashbar{position:sticky;top:0;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.12)}
 .cashbar .k{font-size:13px;opacity:.85}
@@ -341,7 +341,7 @@ details.fold[open] summary::after{transform:rotate(-90deg)}
 <div class="app">
   <header class="top"><h1 id="title">우리집 가계부</h1><span class="sync" id="sync">불러오는 중…</span><button class="icon-btn gear" id="refresh" type="button" aria-label="시트에서 새로 불러오기">⟳</button><a class="icon-btn gear" href="#settings" aria-label="설정">⚙</a></header>
   <main id="main"><div class="empty">가계부를 불러오는 중입니다…</div></main>
-  <div class="bottombar"><div class="pnav" id="pnav" style="display:none"><button class="pbtn arrow" type="button" data-pm="-1" aria-label="이전 달">‹</button><button class="pbtn" id="pbtn" type="button"></button><button class="pbtn arrow" type="button" data-pm="1" aria-label="다음 달">›</button></div><button class="thism" id="thism" type="button" style="display:none" aria-label="이번 달" title="이번 달"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></button><button class="fab" id="fab" type="button">＋ 입력</button></div>
+  <div class="bottombar"><div class="pnav" id="pnav" style="display:none"><button class="pbtn arrow" type="button" data-pm="-1" aria-label="이전 달">‹</button><button class="pbtn" id="pbtn" type="button"></button><button class="pbtn arrow" type="button" data-pm="1" aria-label="다음 달">›</button></div><button class="thism" id="thism" type="button" style="display:none" aria-label="이번 달" title="이번 달"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></button><button class="fab" id="fab" type="button" aria-label="입력" title="입력"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button></div>
 </div>
 <nav class="tabs"><div class="in">
   <a href="#month" data-v="month">월간</a>
