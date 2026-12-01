@@ -68,6 +68,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 .bottombar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg)}
 .bottombar .pnav{position:static;left:auto;bottom:auto;box-shadow:none}
 .bottombar .fab{position:static;right:auto;bottom:auto;margin-left:auto;box-shadow:none}
+.bottombar .thism{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 #main>.cashbar{position:sticky;top:0;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.12)}
 .cashbar .k{font-size:13px;opacity:.85}
 .cashbar b{font-size:22px;font-weight:700}
@@ -340,7 +341,7 @@ details.fold[open] summary::after{transform:rotate(-90deg)}
 <div class="app">
   <header class="top"><h1 id="title">우리집 가계부</h1><span class="sync" id="sync">불러오는 중…</span><button class="icon-btn gear" id="refresh" type="button" aria-label="시트에서 새로 불러오기">⟳</button><a class="icon-btn gear" href="#settings" aria-label="설정">⚙</a></header>
   <main id="main"><div class="empty">가계부를 불러오는 중입니다…</div></main>
-  <div class="bottombar"><div class="pnav" id="pnav" style="display:none"><button class="pbtn arrow" type="button" data-pm="-1" aria-label="이전 달">‹</button><button class="pbtn" id="pbtn" type="button"></button><button class="pbtn arrow" type="button" data-pm="1" aria-label="다음 달">›</button></div><button class="fab" id="fab" type="button">＋ 입력</button></div>
+  <div class="bottombar"><div class="pnav" id="pnav" style="display:none"><button class="pbtn arrow" type="button" data-pm="-1" aria-label="이전 달">‹</button><button class="pbtn" id="pbtn" type="button"></button><button class="pbtn arrow" type="button" data-pm="1" aria-label="다음 달">›</button></div><button class="thism" id="thism" type="button" style="display:none">이번 달</button><button class="fab" id="fab" type="button">＋ 입력</button></div>
 </div>
 <nav class="tabs"><div class="in">
   <a href="#month" data-v="month">월간</a>
@@ -581,7 +582,7 @@ function render(){
   try{ sessionStorage.setItem("gb-ym", S.ym); }catch{}
   const main=$("#main");
   $("#fab").style.display = (S.db && S.view!=="settings") ? "" : "none";
-  const pb=$("#pbtn"); $("#pnav").style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.textContent=`'${S.ym.slice(2,4)}.${S.ym.slice(5,7)} ▾`;
+  const pb=$("#pbtn"); $("#pnav").style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.textContent=`'${S.ym.slice(2,4)}.${S.ym.slice(5,7)} ▾`; $("#thism").style.display=$("#pnav").style.display;
   if(!S.db) return;
   main.innerHTML = ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
   bind();
@@ -983,6 +984,7 @@ function bind(){
   on("mpick",openMonthPicker);
   $("#pbtn").onclick=openMonthPicker;
   $("#pnav").querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{ S.ym=addYM(S.ym,+b.dataset.pm); render(); });
+  $("#thism").onclick=()=>{ S.ym=ymOf(today()); render(); };
   on("next",()=>{ S.ym=addYM(S.ym,1); render(); });
   on("now",()=>{ S.ym=ymOf(today()); render(); });
   on("setback",()=>{ S.setSec=null; render(); });
