@@ -268,6 +268,7 @@ details.grp>summary{list-style:none;display:flex;align-items:center;gap:8px;padd
 details.grp>summary::-webkit-details-marker{display:none}
 details.grp>summary::after{content:"›";color:var(--muted);font-size:20px;line-height:1;transform:rotate(90deg);transition:transform .15s;margin-left:4px}
 details.grp[open]>summary::after{transform:rotate(-90deg)}
+details.grp.mon>summary::after{display:none}
 details.grp .gt{font-size:17px;font-weight:700;color:var(--c)}
 details.grp .gn{font-size:12.5px;color:var(--muted)}
 details.grp .gs{margin-left:auto;font-size:18px;font-weight:700;color:var(--c);text-align:right}
@@ -673,7 +674,7 @@ function catSummary(list, Y, label){
     const st=rows.reduce((a,r)=>a+r.v,0), key="g-"+label+"-"+t, isOut=OUT.has(t);
     const pyT=Object.keys(pmTot).filter(k=>k.startsWith(t+"|")).reduce((a,k)=>a+pmTot[k],0), pyTxtG=monthly?`${pyLbl} ${wonS(pyT)}`:"";
     const defOpenG = monthly && !(t==="고정지출"||t==="재테크");
-    h+=`<details class="grp" data-g="${key}" style="--c:var(${TCOL[t]})"${(key in S.gs ? S.gs[key] : defOpenG)?" open":""}><summary><span class="gt">${t}</span><span class="gn">${rows.length}개</span><span class="gs num">${won(st)}<small>${!monthly&&yAvgDiv&&st?`월평균 ${wonS(st/yAvgDiv)}`:""}${pyTxtG}${monthly&&sa&&!S.hideAvg?` / ${pyLbl} 평균 ${wonS(sa)} · ${sa>0?Math.round(st/sa*100)+"%":""}`.replace(/ · $/,""):""}</small></span></summary><div class="gb">${rows.length?"":`<div class="small muted" style="padding:8px 0">이번 달 입력이 아직 없어요.</div>`}`;
+    h+=`<details class="grp${monthly?" mon":""}" data-g="${key}" style="--c:var(${TCOL[t]})"${(key in S.gs ? S.gs[key] : defOpenG)?" open":""}><summary><span class="gt">${t}</span><span class="gn">${rows.length}개</span><span class="gs num">${won(st)}<small>${!monthly&&yAvgDiv&&st?`월평균 ${wonS(st/yAvgDiv)}`:""}${pyTxtG}${monthly&&sa&&!S.hideAvg?` / ${pyLbl} 평균 ${wonS(sa)} · ${sa>0?Math.round(st/sa*100)+"%":""}`.replace(/ · $/,""):""}</small></span></summary><div class="gb">${rows.length?"":`<div class="small muted" style="padding:8px 0">이번 달 입력이 아직 없어요.</div>`}`;
     if(!monthly) h+='<div class="yr-grid">';
     for(const r of rows){
       const plain = monthly && (t==="고정지출"||t==="재테크");
