@@ -166,6 +166,7 @@ dialog:has(.evd){overflow:hidden}
 .amt-in{font-size:24px!important;font-weight:700;text-align:right}
 .edit-grid{display:grid;grid-template-columns:1fr 110px auto;gap:6px;align-items:center}
 .edit-grid.rec{grid-template-columns:88px 1fr 100px auto}
+.edit-grid.base{grid-template-columns:minmax(0,1fr) 160px auto}
 .edit-grid input,.edit-grid select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 8px;font-size:14px;min-width:0;width:100%;color:var(--ink)}
 .grp-title{font-size:12.5px;color:var(--muted);margin:10px 0 4px;font-weight:600}
 .chart svg{display:block;width:100%;height:auto}
@@ -914,7 +915,7 @@ function vSettings(){
     const cs=c.categories.filter(x=>x.t===t), bsum=cs.reduce((a,x)=>a+(+x.b||0),0), key="cat2|"+t, open=(key in S.gs)?S.gs[key]:false;
     h+=`<details class="rec-grp" data-g="${key}"${open?" open":""}><summary class="rec-gh"><b class="t-${t}">${t}</b><span class="num">${cs.length}개 · 예상 ${won(bsum)}</span></summary><div class="rec-gb">`;
     c.categories.forEach((x,i)=>{ if(x.t!==t) return;
-      h+=`<div class="edit-grid" style="margin-bottom:6px"><input type="text" id="cn-${i}" value="${esc(x.c)}" aria-label="카테고리 이름"><input type="text" inputmode="numeric" id="cb-${i}" value="${x.b?won(x.b):""}" placeholder="예산 없음" aria-label="월 예상금액" class="num" style="text-align:right"><button class="btn sm danger" data-delcat="${i}" type="button" aria-label="삭제"${dis}>삭제</button></div>`; });
+      h+=`<div class="edit-grid base" style="margin-bottom:6px"><input type="text" id="cn-${i}" value="${esc(x.c)}" aria-label="카테고리 이름"><input type="text" inputmode="numeric" id="cb-${i}" value="${x.b?won(x.b):""}" placeholder="예산 없음" aria-label="월 예상금액" class="num" style="text-align:right"><button class="btn sm danger" data-delcat="${i}" type="button" aria-label="삭제"${dis}>삭제</button></div>`; });
     h+=`<button class="btn sm" data-addcat="${t}" type="button"${dis}>＋ ${t} 카테고리</button></div></details>`;
   }
   h+=`<p class="note">이름을 바꿔도 지난 내역의 카테고리는 그대로예요.</p></div>`;
@@ -930,7 +931,7 @@ function vSettings(){
   { const recTot=c.recurring.reduce((a,x)=>a+(+x.a||0),0), tot=recTot+(hasLoan?LN0.monthly:0); h+=`<div class="rec-total num"><span>고정항목 합계 (${c.recurring.length}개${hasLoan?" + 주담대":""})</span><b>${won(tot)}</b></div>`; }
   h+=`<button class="btn sm" data-act="addrec" type="button"${dis}>＋ 고정항목</button><p class="note">거래형태와 카테고리는 목록에서 고르고, 상세내역은 직접 적어요. 예: 통신비 · 폰(용)</p></div>`;
   h+=`<!--S:base--><div class="card"><h2>기초자산<span class="sp"></span><button class="btn sm primary" data-act="save-base" type="button"${dis}>저장</button></h2>`;
-  c.base.forEach((x,i)=>{ h+=`<div class="edit-grid" style="margin-bottom:6px"><input type="text" id="bn-${i}" value="${esc(x.n)}" aria-label="항목"><input type="text" inputmode="numeric" id="ba-${i}" value="${won(x.a)}" class="num" style="text-align:right" aria-label="금액"><button class="btn sm danger" data-delbase="${i}" type="button"${dis}>삭제</button></div>`; });
+  c.base.forEach((x,i)=>{ h+=`<div class="edit-grid base" style="margin-bottom:6px"><input type="text" id="bn-${i}" value="${esc(x.n)}" aria-label="항목"><input type="text" inputmode="numeric" id="ba-${i}" value="${won(x.a)}" class="num" style="text-align:right" aria-label="금액"><button class="btn sm danger" data-delbase="${i}" type="button"${dis}>삭제</button></div>`; });
   h+=`<button class="btn sm" data-act="addbase" type="button"${dis}>＋ 항목</button><p class="note">대출처럼 빚은 마이너스(−)로 적어요.</p></div>`;
   h+=`<!--S:acct--><div class="card"><h2>계정</h2><p class="small" style="margin:0 0 10px">${esc(S.me?S.me.email:"")} · 가족코드 ${esc(S.me?S.me.fam:"")}</p><p class="small muted" style="margin:0 0 10px">가족을 추가하려면 구글 시트의 사용자관리 시트에 이메일과 같은 가족코드를 넣으세요. 모든 내용은 통합가계부 구글 시트에 바로 저장돼요.</p><button class="btn sm" data-act="logout" type="button">로그아웃</button></div>`;
   const SEC={cats:"카테고리와 월 예상금액", rec:"고정항목 (자동입력)", loan:"주담대", base:"기초자산", acct:"계정"}; const LN=S.loan||{rate:0,monthly:0,auto:false};
