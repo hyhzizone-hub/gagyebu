@@ -67,6 +67,10 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 .app{padding-bottom:calc(46px + env(safe-area-inset-bottom))}
 .bottombar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg)}
 .bottombar .pnav{position:static;left:auto;bottom:auto;box-shadow:none;margin-left:auto;margin-right:auto}
+.bottombar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.bottombar .mcal{grid-column:1;justify-self:start}
+.bottombar .pnav{grid-column:2;margin:0}
+.bottombar .fab{grid-column:3;justify-self:end;margin-left:0}
 .bottombar .fab{position:static;right:auto;bottom:auto;margin-left:auto;box-shadow:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .mcal{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 #main>.cashbar{position:sticky;top:0;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.12)}
