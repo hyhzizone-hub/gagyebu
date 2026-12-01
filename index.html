@@ -988,10 +988,7 @@ function bind(){
   on("setback",()=>{ S.setSec=null; render(); });
   m.querySelectorAll("[data-secgo]").forEach(b=>b.onclick=()=>{ S.setSec=b.dataset.secgo; render(); });
   on("rec",openRecurring);
-  on("fillrec", async ()=>{ const miss=recMissing(monthList(S.ym), S.ym); if(!miss.length) return;
-    const w=S.me?S.me.email.split("@")[0]:"", d=S.ym+"-01";
-    const ents=miss.map(x=>({id:newId(), d:S.ym+"-"+pad(dueDay(x,S.ym)), t:x.t, c:x.c, m:x.m||x.c, a:x.a, w}));
-    try{ await putEntries(ents); toast(`${ents.length}건 넣었어요`); }catch(x){ writeErr(x); } });
+  on("fillrec", ()=>openMissingRec());
   on("more",()=>{ S.f.limit+=300; render(); });
   m.querySelectorAll("details.grp, details.rec-grp").forEach(d=>d.addEventListener("toggle",()=>{ S.gs[d.dataset.g]=d.open; }));
   m.querySelectorAll("[data-grpg]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const t=b.dataset.grpg; S.statGrp = S.statGrp===t ? null : t; render(); });
@@ -1524,6 +1521,23 @@ function openRecAdd(){
     closeDlg(); S.cfg={...cfg(), recurring:[...readRec(), {id:"", t, c, m:m||c, a, d:dd}]}; render(); };
   attachPad();
   if(!dlg.open) dlg.showModal();
+}
+function openMissingRec(){
+  const miss=recMissing(monthList(S.ym), S.ym);
+  if(!miss.length){ toast("빠진 고정항목이 없어요"); return; }
+  dlg.innerHTML=`<form class="dlg wide" id="mf"><h3>빠진 고정항목 (${S.ym.slice(2,4)}.${S.ym.slice(5,7)})</h3>
+    <div class="reclist">${miss.map((x,i)=>`<label><input type="checkbox" id="mc-${i}" checked><span><span class="chip t-${esc(x.t)}">${esc(x.c)}</span> ${esc(x.m||x.c)} <span class="muted small">${dueDay(x,S.ym)}일</span></span><input type="text" inputmode="none" readonly data-num="1" id="mv-${i}" value="${amtIn(x.a)}" class="num" aria-label="${esc(x.m||x.c)} 금액"></label>`).join("")}</div>
+    <div class="acts"><span class="grow small muted" id="m-sum"></span><button type="button" class="btn" id="m-cancel">닫기</button><button type="submit" class="btn primary">입력하기</button></div></form>`;
+  const upd=()=>{ let n=0,t=0; miss.forEach((x,i)=>{ if($("#mc-"+i).checked){ n++; t+=parseAmt($("#mv-"+i).value)||0; } }); $("#m-sum").textContent=`${n}건 · ${won(t)}`; };
+  dlg.querySelectorAll("input").forEach(i=>i.addEventListener("input",upd)); upd();
+  $("#m-cancel").onclick=closeDlg;
+  $("#mf").onsubmit=async ev=>{ ev.preventDefault();
+    const w=S.me?S.me.email.split("@")[0]:"";
+    const ents=miss.map((x,i)=>$("#mc-"+i).checked?{id:newId(), d:S.ym+"-"+pad(dueDay(x,S.ym)), t:x.t, c:x.c, m:x.m||x.c, a:parseAmt($("#mv-"+i).value)||0, w}:null).filter(e=>e&&e.a);
+    if(!ents.length){ toast("넣을 항목을 골라 주세요"); return; }
+    closeDlg(); try{ await putEntries(ents); toast(`${ents.length}건 넣었어요`); render(); }catch(x){ writeErr(x); } };
+  attachPad();
+  dlg.showModal();
 }
 function openRecurring(){
   const rec=cfg().recurring, d0=S.ym+"-01";
