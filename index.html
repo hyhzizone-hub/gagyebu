@@ -568,7 +568,7 @@ function render(){
   try{ sessionStorage.setItem("gb-ym", S.ym); }catch{}
   const main=$("#main");
   $("#fab").style.display = (S.db && S.view!=="settings") ? "" : "none";
-  const pb=$("#pbtn"); pb.style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.textContent=`${+S.ym.slice(0,4)}년 ${+S.ym.slice(5,7)}월 ▾`;
+  const pb=$("#pbtn"); pb.style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.textContent=`'${S.ym.slice(2,4)}.${S.ym.slice(5,7)} ▾`;
   if(!S.db) return;
   main.innerHTML = ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
   bind();
