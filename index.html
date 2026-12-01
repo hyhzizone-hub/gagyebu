@@ -594,7 +594,7 @@ function cashNow(){ const c=assetNow().find(x=>x.cash); return c?c.now:0; }
 function dueDay(x, ym){ const [y,mo]=ym.split("-").map(Number); return Math.min(x.d||1, new Date(y,mo,0).getDate()); }
 function recDue(x, ym){ const cur=ymOf(today()); if(ym<cur) return true; if(ym>cur) return false; return dueDay(x,ym) <= +today().slice(8,10); }
 function dayOpts(sel){ return [...Array(31)].map((_,k)=>`<option value="${k+1}"${k+1===sel?" selected":""}>${k+1}일</option>`).join(""); }
-function recMissing(list, ym){ ym=ym||S.ym; return cfg().recurring.filter(x=>x.c && recDue(x,ym) && !list.some(e=>e.t===x.t && e.c===x.c && (e.m||e.c)===(x.m||x.c))); }
+function recMissing(list, ym){ ym=ym||S.ym; return cfg().recurring.filter(x=>x.c && recDue(x,ym) && !list.some(e=>e.t===x.t && e.c===x.c && (e.m||e.c)===(x.m||x.c) && Number(String(e.d||"").slice(8,10))===dueDay(x,ym))); }
 /* 상세내역이 같은 과거 내역에서 가장 많이 쓴 거래형태·카테고리 */
 function suggestCat(m){
   const key=(m||"").trim().toLowerCase(); if(!key) return null;

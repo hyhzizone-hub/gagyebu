@@ -412,7 +412,7 @@ function autoRecurring_() {
     for (let i = 1; i < T.values.length; i++) {
       const r = T.values[i], d = toYMD_(r[tc.d]);
       if (!d || d.slice(0, 7) !== ym) continue;
-      have[[String(r[tc.w]).trim().toLowerCase(), String(r[tc.t]), String(r[tc.c]), String(r[tc.m]), Number(r[tc.a])].join('|')] = true;
+      have[[String(r[tc.t]), String(r[tc.c]), String(r[tc.m]), Number(d.slice(8, 10))].join('|')] = true;
     }
     const items = [];
     for (let i = 1; i < R.values.length; i++) {
@@ -421,7 +421,7 @@ function autoRecurring_() {
       const owner = String(r[rc.w]).trim().toLowerCase(), t = String(r[rc.t]), c = String(r[rc.c]), m = String(r[rc.m]), a = Number(r[rc.a]) || 0;
       const day = Math.min(dC >= 0 ? (Number(r[dC]) || 1) : 1, lastDay);
       if (day > today) continue;
-      const k = [owner, t, c, m, a].join('|');
+      const k = [t, c, m, day].join('|');
       if (have[k]) continue;
       have[k] = true;
       items.push({ owner: owner, t: t, c: c, m: m, a: a, day: day });
