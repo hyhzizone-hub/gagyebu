@@ -1069,7 +1069,7 @@ function closeDlg(){ hidePad(); const b=dlgBack; dlgBack=null; if(b){ b(); retur
 /* 폰 뒤로가기 = 팝업 닫기(닫기 버튼과 동일): 모든 팝업이 showModal로 열리므로 여기서 히스토리 항목을 하나 쌓고, 닫히면 그 항목을 되돌림 */
 const _showModal=HTMLDialogElement.prototype.showModal;
 HTMLDialogElement.prototype.showModal=function(){ _showModal.call(this); if(!(history.state&&history.state.gbDlg)) history.pushState({gbDlg:1},""); };
-dlg.addEventListener("close",()=>{ dlgBack=null; if(history.state&&history.state.gbDlg) history.back(); });
+dlg.addEventListener("close",()=>{ if(dlg.open) return; /* 닫고 곧바로 다른 팝업을 연 경우(여러 건 등)는 뒤로가기 처리하지 않음 */ dlgBack=null; if(history.state&&history.state.gbDlg) history.back(); });
 window.addEventListener("popstate",()=>{ if(!dlg.open) return; const b=dlgBack; if(b){ dlgBack=null; history.pushState({gbDlg:1},""); b(); } else closeDlg(); });
 let downOnBackdrop=false;
 dlg.addEventListener("pointerdown",e=>{ downOnBackdrop=e.target===dlg; });
