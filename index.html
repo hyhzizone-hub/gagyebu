@@ -22,7 +22,7 @@
 :root{
   --bg:#f4f5f7; --surface:#ffffff; --ink:#18223a; --muted:#666f80; --line:#dfe2e8;
   --accent:#1b2640; --accent-soft:#e6e9f1;
-  --inc:#1f7a4d; --exp:#c2412d; --fix:#9a5a12; --inv:#3d5bb0;
+  --inc:#1f7a4d; --exp:#c2412d; --fix:#9a5a12; --inv:#3d5bb0; --plum:#6b3fb5;
   --font-body:"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-display:"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --r:12px; color-scheme:light;
@@ -31,13 +31,13 @@
   :root:not([data-theme="light"]){
     --bg:#0f1219; --surface:#181d29; --ink:#eceef3; --muted:#9aa1b0; --line:#2a3142;
     --accent:#e8b85c; --accent-soft:#33291a;
-    --inc:#5fcb8f; --exp:#f07a64; --fix:#e0a55a; --inv:#8aa4f0; color-scheme:dark;
+    --inc:#5fcb8f; --exp:#f07a64; --fix:#e0a55a; --inv:#8aa4f0; --plum:#b9a2f2; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0f1219; --surface:#181d29; --ink:#eceef3; --muted:#9aa1b0; --line:#2a3142;
   --accent:#e8b85c; --accent-soft:#33291a;
-  --inc:#5fcb8f; --exp:#f07a64; --fix:#e0a55a; --inv:#8aa4f0; color-scheme:dark;
+  --inc:#5fcb8f; --exp:#f07a64; --fix:#e0a55a; --inv:#8aa4f0; --plum:#b9a2f2; color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;touch-action:pan-x pan-y}
@@ -76,7 +76,7 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 .mcal{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .pinwrap{position:sticky;top:0;z-index:4;background:var(--bg);padding:0 0 6px}
 .pinper{display:flex;align-items:center;justify-content:center;height:30px;font-size:17px;font-weight:700;color:var(--inv)}
-#main .pinwrap .cashbar{padding:8px 16px;box-shadow:0 4px 12px rgba(0,0,0,.12);margin:0;background:var(--bg);color:var(--accent)}
+#main .pinwrap .cashbar{padding:8px 16px;box-shadow:0 4px 12px rgba(0,0,0,.12);margin:0;background:var(--bg);color:var(--plum)}
 #main .cashbar .k,#main .cashbar b{font-size:17px}
 .cashbar .k{font-size:13px;opacity:.85}
 .cashbar b{font-size:22px;font-weight:700}
