@@ -74,7 +74,8 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 .bottombar .fab{position:static;right:auto;bottom:auto;margin-left:auto;box-shadow:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .hdr-date{font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap;align-self:center}
 .mcal{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
-#main>.cashbar{position:sticky;top:0;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.pinper{position:sticky;top:0;z-index:4;height:30px;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:13px;font-weight:700;color:var(--inv)}
+#main>.cashbar{position:sticky;top:30px;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.12)}
 .cashbar .k{font-size:13px;opacity:.85}
 .cashbar b{font-size:22px;font-weight:700}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -594,7 +595,8 @@ function render(){
   const pb=$("#mcal"); $("#pnav").style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.style.display=$("#pnav").style.display; pb.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'; pb.title=`${S.ym.slice(0,4)}년 ${+S.ym.slice(5,7)}월`; pb.setAttribute('aria-label', pb.title);
   if(!S.db) return;
   { const td=today(); $("#hdr-date").textContent=`'${td.slice(2,4)}.${td.slice(5,7)}.${td.slice(8,10)}`; }
-  main.innerHTML = ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
+  const pin=(S.view==="month"||S.view==="stats") ? `<div class="pinper">${S.view==="stats" ? S.ym.slice(0,4)+"년" : S.ym.slice(0,4)+"년 "+(+S.ym.slice(5,7))+"월"}</div>` : "";
+  main.innerHTML = pin + ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
   bind();
 }
 
