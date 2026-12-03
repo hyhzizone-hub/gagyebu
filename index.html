@@ -74,8 +74,10 @@ nav.tabs a[aria-current="page"]{color:var(--accent);border-top-color:var(--accen
 .bottombar .fab{position:static;right:auto;bottom:auto;margin-left:auto;box-shadow:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 .hdr-date{font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap;align-self:center}
 .mcal{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
-.pinper{position:sticky;top:0;z-index:4;height:30px;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:17px;font-weight:700;color:var(--inv)}
-#main>.cashbar{position:sticky;top:30px;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.pinwrap{position:sticky;top:0;z-index:4;background:var(--bg);padding-bottom:6px}
+.pinper{display:flex;align-items:center;justify-content:center;height:30px;font-size:17px;font-weight:700;color:var(--inv)}
+#main .pinwrap .cashbar{padding:8px 16px;box-shadow:0 4px 12px rgba(0,0,0,.12);margin:0}
+#main .cashbar .k,#main .cashbar b{font-size:17px}
 .cashbar .k{font-size:13px;opacity:.85}
 .cashbar b{font-size:22px;font-weight:700}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -595,7 +597,7 @@ function render(){
   const pb=$("#mcal"); $("#pnav").style.display=(S.db && (S.view==="month"||S.view==="stats")) ? "" : "none"; pb.style.display=$("#pnav").style.display; pb.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'; pb.title=`${S.ym.slice(0,4)}년 ${+S.ym.slice(5,7)}월`; pb.setAttribute('aria-label', pb.title);
   if(!S.db) return;
   { const td=today(); $("#hdr-date").textContent=`'${td.slice(2,4)}.${td.slice(5,7)}.${td.slice(8,10)}`; }
-  const pin=(S.view==="month"||S.view==="stats") ? `<div class="pinper">${S.view==="stats" ? S.ym.slice(0,4)+"년" : S.ym.slice(0,4)+"년 "+(+S.ym.slice(5,7))+"월"}</div>` : "";
+  const pin=S.view==="stats" ? `<div class="pinwrap"><div class="pinper">${S.ym.slice(0,4)}년</div></div>` : "";
   main.innerHTML = pin + ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
   bind();
 }
@@ -650,7 +652,7 @@ function vMonth(){
   for(const e of all().map(asCat)) if(e.d.slice(0,7)===pyS && pmS[e.t]!==undefined) pmS[e.t]+=e.a;
   const pyBal=pmS.수입-(pmS.변동지출+pmS.고정지출)-pmS.재테크, pyLblS="'"+String(+ym.slice(0,4)-1).slice(2);
   const PA0=prevAvgs(ym).tavg, avgBal=(PA0["수입"]||0)-((PA0["변동지출"]||0)+(PA0["고정지출"]||0))-(PA0["재테크"]||0);
-  let h=cashTop+`<div class="card hero"><div class="hero-top"><span class="k">${isFut?"예상 잔액":"이번 달 잔액"}</span><button class="btn sm" data-act="forecast" type="button">예정 내역</button><button class="btn sm" data-act="toggleavg" type="button">${S.hideAvg?"평균 보기":"평균 가리기"}</button></div><span class="big num" style="color:var(${isFut?"--fix":big>0?"--inc":big<0?"--exp":"--ink"})">${won(big)}</span>
+  let h=`<div class="pinwrap"><div class="pinper">${ym.slice(0,4)}년 ${+ym.slice(5,7)}월</div>`+cashTop+`</div><div class="card hero"><div class="hero-top"><span class="k">${isFut?"예상 잔액":"이번 달 잔액"}</span><button class="btn sm" data-act="forecast" type="button">예정 내역</button><button class="btn sm" data-act="toggleavg" type="button">${S.hideAvg?"평균 보기":"평균 가리기"}</button></div><span class="big num" style="color:var(${isFut?"--fix":big>0?"--inc":big<0?"--exp":"--ink"})">${won(big)}</span>
     <small class="bal-avg num" style="display:flex;justify-content:space-between;gap:8px"><span>${pyLblS} ${won(pyBal)}</span>${S.hideAvg?"":`<span>평균 ${won(avgBal)}</span>`}</small>
     <div class="minis">${(()=>{ const PA=prevAvgs(ym).tavg; const cells=[["수입",s.수입,PA["수입"]||0,"--inc",pmS.수입],["지출",out,(PA["변동지출"]||0)+(PA["고정지출"]||0),"--exp",pmS.변동지출+pmS.고정지출],["재테크",s.재테크,PA["재테크"]||0,"--inv",pmS.재테크]]; return cells.map(([k,v,av,c,pv])=>`<span class="mini"><span><i class="dot" style="background:var(${c})"></i>${k} <b class="num">${won(v)}</b> <small class="num" style="white-space:nowrap">${pyLblS} ${won(pv)}${S.hideAvg?"":` · 평균 ${won(av)}`}</small></span></span>`).join(""); })()}</div></div>`;
   if(cfg().recurring.length){ const miss=recMissing(list, ym);
