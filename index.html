@@ -232,6 +232,8 @@ dialog:has(.evd){overflow:hidden}
 .fc-sum div{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;font-size:13.5px;color:var(--muted)}
 .fc-sum b{color:var(--ink);font-weight:600}
 .fc-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.fb-row{grid-template-columns:minmax(0,1fr) auto auto;min-width:0}
+.fb-amt{width:112px;font-size:15px;font-weight:600;padding:6px 8px;text-align:right}
 .rec-grp{margin-bottom:8px}
 .rec-gh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:8px 2px;border-bottom:1px solid var(--line);margin-bottom:6px;cursor:pointer;list-style:none}
 .rec-gh::-webkit-details-marker{display:none}
@@ -1505,8 +1507,8 @@ function openForecast(pick){
   if(ym<cur){ dlg.innerHTML=`<div class="dlg wide"><h3>예정 내역</h3>${head}<p class="small muted">이번 달 이후의 달만 계산해요. 지난 달은 실제 잔고를 보세요.</p><div class="acts"><span class="grow"></span><button type="button" class="btn" id="fc-close">닫기</button></div></div>`; bindHead(); $("#fc-close").onclick=closeDlg; if(!dlg.open) dlg.showModal(); return; }
   const f=forecastCalc(ym), [y,mm]=ym.split("-").map(Number);
   const fixedMap={}; for(const x of cfg().recurring){ if(!x.c) continue; const k=x.t+"|"+x.c; fixedMap[k]=(fixedMap[k]||0)+(+x.a||0); }
-  const budRows=cfg().categories.map((x,i)=>{ const fx=fixedMap[x.t+"|"+x.c]; return `<div class="fc-row"><span class="memo2">${esc(x.c)}</span><span class="small muted" style="white-space:nowrap">${fx!==undefined?`고정 ${won(fx)} · `:""}${esc(x.t)}</span><input id="fb-${i}" class="amt-in num" readonly data-num="1" value="${x.b?amtIn(x.b):""}" placeholder="₩0" style="width:110px;text-align:right"></div>`; }).join("");
-  const budHTML = budRows ? `<div class="small muted" style="margin:12px 0 4px">월 예상 금액 (모든 달 공통 · 고정항목이 있으면 고정항목 금액이 우선)</div><div class="fc-list">${budRows}</div><div class="acts" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn sm primary" id="fb-save">예상 금액 저장</button></div>` : "";
+  const budRows=cfg().categories.map((x,i)=>{ const fx=fixedMap[x.t+"|"+x.c]; return `<div class="fc-row fb-row"><span class="memo2">${esc(x.c)}</span><span class="small muted" style="white-space:nowrap">${fx!==undefined?`고정 ${won(fx)} · `:""}${esc(x.t)}</span><input id="fb-${i}" class="fb-amt num" readonly data-num="1" value="${x.b?amtIn(x.b):""}" placeholder="₩0"></div>`; }).join("");
+  const budHTML = budRows ? `<div class="acts" style="justify-content:flex-start;margin:12px 0 4px"><button type="button" class="btn sm" id="fb-toggle">상세 조회</button><span class="small muted">월 예상 금액 (모든 달 공통)</span></div><div id="fb-box" hidden><p class="small muted" style="margin:4px 0">고정항목이 있으면 고정항목 금액이 우선 적용돼요.</p><div class="fc-list">${budRows}</div><div class="acts" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn sm primary" id="fb-save">예상 금액 저장</button></div></div>` : "";
   const shown=f.plans.filter(p=>p.d.slice(0,7)===ym);
   const list=shown.length ? shown.map(p=>`<div class="fc-row"><span class="small muted">${esc(p.d.slice(5).replace("-","/"))}</span><span class="memo2">${esc(p.m||p.c)}</span><span class="num" style="font-weight:600;color:var(${p.t==="수입"?"--inc":"--exp"})">${p.t==="수입"?"+":"−"}${won(p.a)}</span><button type="button" class="icon-btn" data-fcdel="${esc(p.id)}" aria-label="삭제">×</button></div>`).join("") : '<p class="small muted">예정 일정이 없어요.</p>';
   dlg.innerHTML=`<div class="dlg wide"><h3>예정 내역</h3>${head}
@@ -1525,6 +1527,7 @@ function openForecast(pick){
   $("#fc-close").onclick=closeDlg;
   $("#fc-add").onclick=()=>openPlanAdd();
   attachPad();
+  const fbTog=$("#fb-toggle"); if(fbTog) fbTog.onclick=()=>{ const bx=$("#fb-box"); bx.hidden=!bx.hidden; fbTog.textContent=bx.hidden?"상세 조회":"접기"; };
   const fbSave=$("#fb-save"); if(fbSave) fbSave.onclick=()=>{ const list=cfg().categories.map((x,i)=>{ const n=$("#fb-"+i); return {...x, b: n ? ((v=>isNaN(v)||!v?null:v)(parseAmt(n.value||""))) : x.b}; }); closeDlg(); savePart("categories","saveCategories",list); };
   dlg.querySelectorAll("[data-fcdel]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.fcdel; S.plan=(S.plan||[]).filter(x=>x.id!==id); try{ S.plan=await queue("savePlan",{items:S.plan}); saveCache(); }catch(e){ writeErr(e); } openForecast(ym); });
   if(!dlg.open) dlg.showModal();
