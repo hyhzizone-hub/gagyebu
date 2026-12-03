@@ -1504,6 +1504,9 @@ function openForecast(pick){
   const bindHead=()=>{ dlg.querySelectorAll("[data-fcm]").forEach(b=>b.onclick=()=>openForecast(addYM(ym,+b.dataset.fcm))); const mi=$("#fc-m"); if(mi) mi.onchange=()=>{ if(mi.value) openForecast(mi.value); }; };
   if(ym<cur){ dlg.innerHTML=`<div class="dlg wide"><h3>예정 내역</h3>${head}<p class="small muted">이번 달 이후의 달만 계산해요. 지난 달은 실제 잔고를 보세요.</p><div class="acts"><span class="grow"></span><button type="button" class="btn" id="fc-close">닫기</button></div></div>`; bindHead(); $("#fc-close").onclick=closeDlg; if(!dlg.open) dlg.showModal(); return; }
   const f=forecastCalc(ym), [y,mm]=ym.split("-").map(Number);
+  const fixedMap={}; for(const x of cfg().recurring){ if(!x.c) continue; const k=x.t+"|"+x.c; fixedMap[k]=(fixedMap[k]||0)+(+x.a||0); }
+  const budRows=cfg().categories.map((x,i)=>{ const fx=fixedMap[x.t+"|"+x.c]; return `<div class="fc-row"><span class="memo2">${esc(x.c)}</span><span class="small muted" style="white-space:nowrap">${fx!==undefined?`고정 ${won(fx)} · `:""}${esc(x.t)}</span><input id="fb-${i}" class="amt-in num" readonly data-num="1" value="${x.b?amtIn(x.b):""}" placeholder="₩0" style="width:110px;text-align:right"></div>`; }).join("");
+  const budHTML = budRows ? `<div class="small muted" style="margin:12px 0 4px">월 예상 금액 (모든 달 공통 · 고정항목이 있으면 고정항목 금액이 우선)</div><div class="fc-list">${budRows}</div><div class="acts" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn sm primary" id="fb-save">예상 금액 저장</button></div>` : "";
   const shown=f.plans.filter(p=>p.d.slice(0,7)===ym);
   const list=shown.length ? shown.map(p=>`<div class="fc-row"><span class="small muted">${esc(p.d.slice(5).replace("-","/"))}</span><span class="memo2">${esc(p.m||p.c)}</span><span class="num" style="font-weight:600;color:var(${p.t==="수입"?"--inc":"--exp"})">${p.t==="수입"?"+":"−"}${won(p.a)}</span><button type="button" class="icon-btn" data-fcdel="${esc(p.id)}" aria-label="삭제">×</button></div>`).join("") : '<p class="small muted">예정 일정이 없어요.</p>';
   dlg.innerHTML=`<div class="dlg wide"><h3>예정 내역</h3>${head}
@@ -1514,12 +1517,15 @@ function openForecast(pick){
       <div><span>예상 수입·지출 (고정항목·예상금액 기준)</span><b class="num">${won(f.budSum)}</b></div>
       <div><span>예정 일정 (오늘~${mm}월 말, 수입 − 지출·재테크)</span><b class="num">${won(f.planSum)}</b></div>
     </div>
+    ${budHTML}
     <div class="small muted" style="margin:12px 0 4px">예정 일정 (${y}년 ${mm}월)</div>
     <div class="fc-list">${list}</div>
     <div class="acts"><button type="button" class="btn" id="fc-add">＋ 예정 추가</button><span class="grow"></span><button type="button" class="btn" id="fc-close">닫기</button></div></div>`;
   bindHead();
   $("#fc-close").onclick=closeDlg;
   $("#fc-add").onclick=()=>openPlanAdd();
+  attachPad();
+  const fbSave=$("#fb-save"); if(fbSave) fbSave.onclick=()=>{ const list=cfg().categories.map((x,i)=>{ const n=$("#fb-"+i); return {...x, b: n ? ((v=>isNaN(v)||!v?null:v)(parseAmt(n.value||""))) : x.b}; }); closeDlg(); savePart("categories","saveCategories",list); };
   dlg.querySelectorAll("[data-fcdel]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.fcdel; S.plan=(S.plan||[]).filter(x=>x.id!==id); try{ S.plan=await queue("savePlan",{items:S.plan}); saveCache(); }catch(e){ writeErr(e); } openForecast(ym); });
   if(!dlg.open) dlg.showModal();
 }
