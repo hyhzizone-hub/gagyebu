@@ -1528,7 +1528,7 @@ function openForecast(pick){
   $("#fc-add").onclick=()=>openPlanAdd();
   attachPad();
   const fbTog=$("#fb-toggle"); if(fbTog) fbTog.onclick=()=>{ const bx=$("#fb-box"); bx.hidden=!bx.hidden; fbTog.textContent=bx.hidden?"상세 조회":"접기"; };
-  const fbSave=$("#fb-save"); if(fbSave) fbSave.onclick=()=>{ const list=cfg().categories.map((x,i)=>{ const n=$("#fb-"+i); return {...x, b: n ? ((v=>isNaN(v)||!v?null:v)(parseAmt(n.value||""))) : x.b}; }); closeDlg(); savePart("categories","saveCategories",list); };
+  const fbSave=$("#fb-save"); if(fbSave) fbSave.onclick=()=>{ const list=cfg().categories.map((x,i)=>{ const n=$("#fb-"+i); return {...x, b: n ? ((v=>isNaN(v)||!v?null:v)(parseAmt(n.value||""))) : x.b}; }); savePart("categories","saveCategories",list); openForecast(ym); const fbT=$("#fb-toggle"); if(fbT) fbT.click(); };
   dlg.querySelectorAll("[data-fcdel]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.fcdel; S.plan=(S.plan||[]).filter(x=>x.id!==id); try{ S.plan=await queue("savePlan",{items:S.plan}); saveCache(); }catch(e){ writeErr(e); } openForecast(ym); });
   if(!dlg.open) dlg.showModal();
 }
