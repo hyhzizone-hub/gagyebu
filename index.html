@@ -646,6 +646,7 @@ function vMonth(){
   const cashTop=isFutTop ? `<div class="cashbar"><span class="k">예상 잔액</span><b class="num">${won(forecastCalc(ym).total)}</b></div>` : `<div class="cashbar"><span class="k">현재 현금 잔고</span><b class="num">${won(cashNow())}</b></div>`;
   const out=s.변동지출+s.고정지출, left=s.수입-out-s.재테크;
   const isFut=ym>ymOf(today()), fc=isFut?forecastCalc(ym):null, big=isFut?fc.monthOnly:left;
+  const MV=isFut?fc.byT:{수입:s.수입,변동지출:s.변동지출,고정지출:s.고정지출,재테크:s.재테크}, MOUT=MV.변동지출+MV.고정지출;
   const [y,m]=ym.split("-").map(Number);
   /* 작년 같은 달 합계 (요약 카드용) */
   const pyS=`${+ym.slice(0,4)-1}-${ym.slice(5,7)}`, pmS={수입:0,변동지출:0,고정지출:0,재테크:0};
@@ -654,7 +655,7 @@ function vMonth(){
   const PA0=prevAvgs(ym).tavg, avgBal=(PA0["수입"]||0)-((PA0["변동지출"]||0)+(PA0["고정지출"]||0))-(PA0["재테크"]||0);
   let h=`<div class="pinwrap"><div class="pinper">${ym.slice(0,4)}년 ${+ym.slice(5,7)}월</div>`+cashTop+`</div><div class="card hero"><div class="hero-top"><span class="k">${isFut?"예상 잔액":"이번 달 잔액"}</span><button class="btn sm" data-act="forecast" type="button">예정 내역</button><button class="btn sm" data-act="toggleavg" type="button">${S.hideAvg?"평균 보기":"평균 가리기"}</button></div><span class="big num" style="color:var(${isFut?"--fix":big>0?"--inc":big<0?"--exp":"--ink"})">${won(big)}</span>
     <small class="bal-avg num" style="display:flex;justify-content:space-between;gap:8px"><span>${pyLblS} ${won(pyBal)}</span>${S.hideAvg?"":`<span>평균 ${won(avgBal)}</span>`}</small>
-    <div class="minis">${(()=>{ const PA=prevAvgs(ym).tavg; const cells=[["수입",s.수입,PA["수입"]||0,"--inc",pmS.수입],["지출",out,(PA["변동지출"]||0)+(PA["고정지출"]||0),"--exp",pmS.변동지출+pmS.고정지출],["재테크",s.재테크,PA["재테크"]||0,"--inv",pmS.재테크]]; return cells.map(([k,v,av,c,pv])=>`<span class="mini"><span><i class="dot" style="background:var(${c})"></i>${isFut?"예상 ":""}${k} <b class="num">${won(v)}</b> <small class="num" style="white-space:nowrap">${pyLblS} ${won(pv)}${S.hideAvg?"":` · 평균 ${won(av)}`}</small></span></span>`).join(""); })()}</div></div>`;
+    <div class="minis">${(()=>{ const PA=prevAvgs(ym).tavg; const cells=[["수입",MV.수입,PA["수입"]||0,"--inc",pmS.수입],["지출",MOUT,(PA["변동지출"]||0)+(PA["고정지출"]||0),"--exp",pmS.변동지출+pmS.고정지출],["재테크",MV.재테크,PA["재테크"]||0,"--inv",pmS.재테크]]; return cells.map(([k,v,av,c,pv])=>`<span class="mini"><span><i class="dot" style="background:var(${c})"></i>${isFut?"예상 ":""}${k} <b class="num">${won(v)}</b> <small class="num" style="white-space:nowrap">${pyLblS} ${won(pv)}${S.hideAvg?"":` · 평균 ${won(av)}`}</small></span></span>`).join(""); })()}</div></div>`;
   if(cfg().recurring.length){ const miss=recMissing(list, ym);
     h+= miss.length
       ? `<div class="slim"><span>고정항목 ${miss.length}개가 아직 없어요</span>${S.canWrite?`<button class="btn sm primary" data-act="fillrec" type="button">항목 조회</button>`:""}</div>`
@@ -1492,7 +1493,10 @@ function forecastCalc(ym){
   const cash=cashNow();
   // 그 달만의 예상 잔고: 그 달의 고정·예상 수입지출 + 그 달 예정 일정 (이전 달 누적 제외)
   const monthOnly=perMonth+plans.filter(p=>p.d.slice(0,7)===ym).reduce((a,p)=>a+(p.t==="수입"?p.a:-p.a),0);
-  return {plans, planSum, budSum, cash, total: cash+planSum+budSum, monthOnly};
+  const byT={수입:0,변동지출:0,고정지출:0,재테크:0};
+  for(const k of keys){ const t=k.split("|")[0]; if(byT[t]!==undefined) byT[t]+=expOf(k); }
+  for(const p of plans) if(p.d.slice(0,7)===ym && byT[p.t]!==undefined) byT[p.t]+=p.a;
+  return {plans, planSum, budSum, cash, total: cash+planSum+budSum, monthOnly, byT};
 }
 function openForecast(pick){
   const ym=pick||S.fcYm||S.ym; S.fcYm=ym; const cur=ymOf(today());
