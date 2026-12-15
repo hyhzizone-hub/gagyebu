@@ -546,7 +546,7 @@ async function loadAll(manual){
   try{ const d=await api("load"); applyData(d); S.loadedAt=Date.now(); saveCache(); setSync("동기화됨"); if(manual) toast("시트에서 새로 불러왔어요"); }
   catch(e){
     setSync("연결 안 됨");
-    if(e.code===403){ hideLogin(); $("#main").innerHTML=`<div class="card"><h2>등록되지 않은 계정이에요</h2><p class="small">${esc(e.message)}. 구글 시트의 사용자관리 시트에 이메일과 가족코드를 넣은 뒤 다시 열어 주세요.</p><p><button class="btn" type="button" onclick="logout()">다른 계정으로 로그인</button></p></div>`; return; }
+    if(e.code===403){ hideLogin(); try{ localStorage.removeItem("gb-cache"); }catch{} $("#main").innerHTML=`<div class="card"><h2>등록되지 않은 계정이에요</h2><p class="small">${esc(e.message)}. 구글 시트의 사용자관리 시트에 이메일과 가족코드를 넣은 뒤 다시 열어 주세요.</p><p><button class="btn" type="button" onclick="logout()">다른 계정으로 로그인</button></p></div>`; return; }
     if(!S.loaded) $("#main").innerHTML=`<div class="card empty">${esc(e.message)}<p><button class="btn" type="button" onclick="loadAll(true)">다시 시도</button></p></div>`;
     else toast(e.message);
   }
@@ -580,7 +580,8 @@ async function boot(){
   if(DEMO){ demoBoot(); return; }
   if(!CONF.API_URL || !CONF.CLIENT_ID || /여기에/.test(CONF.API_URL+CONF.CLIENT_ID)){
     $("#main").innerHTML=`<div class="card"><h2>설정이 아직 안 됐어요</h2><p class="small">config.js 파일에 앱스 스크립트 웹 앱 주소(API_URL)와 OAuth 클라이언트 ID(CLIENT_ID)를 넣어 주세요.</p></div>`; setSync(""); return; }
-  try{ const c=JSON.parse(localStorage.getItem("gb-cache")||"null"); if(c&&c.tx){ applyData(c); setSync("저장된 데이터"); } }catch{}
+  // 저장본은 로그인 확인이 끝난 뒤에만 보여줘요. 확인 전에는 빈 화면으로 둬요.
+  $("#main").innerHTML=`<div class="card empty">불러오는 중…</div>`; setSync("불러오는 중…");
   route();
   try{ await gisReady(); }catch{ $("#main").innerHTML=`<div class="card empty">구글 로그인을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>`; return; }
   initAuth(); loadAll();
