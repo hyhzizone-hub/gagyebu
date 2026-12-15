@@ -1224,14 +1224,14 @@ function openEntry(e, copy){
       if(!(r>0)){ toast("금리를 입력해 주세요"); return; } if(a<=i){ toast("상환액이 이자보다 커야 해요"); return; }
       localStorage.setItem("gb-loan-rate", String(r)); const w=S.me?S.me.email.split("@")[0]:"";
       closeDlg(); S.ym=ymOf(d);
-      try{ await putEntries([{d,t:"고정지출",c:"주담대상환",m:"주담대이자",a:i,id:newId(),w},{d,t:"자산이동",c:"현금>주담대",m:"주담대원금상환",a:a-i,id:newId(),w}]); toast("이자와 원금으로 나눠 저장했어요"); }catch(x){ writeErr(x); }
+      putEntries([{d,t:"고정지출",c:"주담대상환",m:"주담대이자",a:i,id:newId(),w},{d,t:"자산이동",c:"현금>주담대",m:"주담대원금상환",a:a-i,id:newId(),w}]).catch(writeErr); toast("이자와 원금으로 나눠 저장했어요");
       return; }
     const evOnNow=evCk.checked;
     if(evOnNow && !evSel){ toast("이벤트를 골라 주세요"); return; }
     const ent={d,t:st.t,c:st.c,m,a, id: isNew?newId():e.id, w: isNew?(S.me?S.me.email.split("@")[0]:""):e.w, ev: evOnNow?evSel:""};
     if(isNew && all().some(x=>x.d===ent.d && x.t===ent.t && x.c===ent.c && (x.m||"")===(ent.m||"") && x.a===ent.a) && !confirm("같은 날짜에 같은 내역이 이미 있어요. 그래도 저장할까요?")) return;
     closeDlg(); S.ym=ymOf(ent.d);
-    try{ if(isNew) await putEntries([ent]); else await updateEntry(ent); toast(isNew?"저장했어요":"수정했어요"); }catch(x){ writeErr(x); } };
+    (isNew?putEntries([ent]):updateEntry(ent)).catch(writeErr); toast(isNew?"저장했어요":"수정했어요"); };
   if(!dlg.open) dlg.showModal();
 
 }
