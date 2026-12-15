@@ -1215,7 +1215,7 @@ function openEntry(e, copy){
   $("#e-evsave").onclick=saveNewEv;
   evNameIn.onkeydown=k=>{ if(k.key==="Enter"){ k.preventDefault(); saveNewEv(); } };
   const evMore=$("#e-evmore"); if(evMore) evMore.onclick=()=>{ evWrap.querySelectorAll(".evc").forEach(x=>x.style.display=""); evMore.remove(); };
-  if(!isNew){ $("#e-del").onclick=async()=>{ if($("#e-del").dataset.sure){ closeDlg(); try{ await removeEntry(e); toastUndo("삭제했어요", async()=>{ try{ await putEntries([{...e, auto:""}]); toast("되돌렸어요"); }catch(x){ writeErr(x); } }); }catch(x){ writeErr(x); } } else { $("#e-del").dataset.sure=1; $("#e-del").textContent="한 번 더 누르면 삭제"; } }; }
+  if(!isNew){ $("#e-del").onclick=async()=>{ if($("#e-del").dataset.sure){ closeDlg(); removeEntry(e).catch(writeErr); toastUndo("삭제했어요", async()=>{ try{ await putEntries([{...e, auto:""}]); toast("되돌렸어요"); }catch(x){ writeErr(x); } }); } else { $("#e-del").dataset.sure=1; $("#e-del").textContent="한 번 더 누르면 삭제"; } }; }
   $("#ef").onsubmit=async ev=>{ ev.preventDefault();
     const a=parseAmt(ai.value), d=$("#e-d").value, m=$("#e-m").value.trim();
     if(!d){ toast("날짜를 골라 주세요"); return; } if(isNaN(a)||a===0){ toast("금액을 입력해 주세요"); ai.focus(); return; } if(!st.c){ toast("카테고리를 골라 주세요"); return; }
