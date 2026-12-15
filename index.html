@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2640">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -192,7 +192,7 @@ dialog:has(.evd){overflow:hidden}
 .pnav{position:fixed;left:max(16px,calc(50% - 364px));bottom:calc(76px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:0;padding:4px;border-radius:999px;background:var(--inv);color:#0d1a16;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:5}
 .pnav .pbtn{position:static;left:auto;bottom:auto;background:none;color:inherit;box-shadow:none;border-radius:999px;padding:10px 14px;font-size:15px;font-weight:600}
 .pnav .pbtn.arrow{width:40px;height:40px;padding:0;display:grid;place-items:center;font-size:20px;line-height:1}
-.toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:10}
+.toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:10;display:flex;gap:14px;align-items:center;white-space:nowrap}.toast button{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;padding:4px 2px;cursor:pointer}
 .reclist label{display:grid;grid-template-columns:auto 1fr 110px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .reclist input[type=text]{border:1px solid var(--line);border-radius:8px;padding:6px 8px;text-align:right;background:var(--surface);width:100%;color:var(--ink)}
 .brows{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow:auto;padding:2px}
@@ -404,6 +404,7 @@ const cfg = () => S.cfg || {categories:[], recurring:[], base:[]};
 const catsOf = t => cfg().categories.filter(x=>x.t===t);
 function sumBy(list){ const s={수입:0,변동지출:0,고정지출:0,재테크:0}; for(const e of list) if(s[e.t]!==undefined) s[e.t]+=e.a; return s; }
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+function toastUndo(msg, fn){ const t=document.createElement("div"); t.className="toast"; const sp=document.createElement("span"); sp.textContent=msg; const b=document.createElement("button"); b.type="button"; b.textContent="되돌리기"; b.onclick=()=>{ t.remove(); fn(); }; t.append(sp,b); document.body.appendChild(t); setTimeout(()=>t.remove(),6000); }
 const setSync = t => { $("#sync").textContent=t; };
 
 /* ---------- 구글 로그인 ---------- */
@@ -1201,7 +1202,7 @@ function openEntry(e, copy){
   $("#e-evsave").onclick=saveNewEv;
   evNameIn.onkeydown=k=>{ if(k.key==="Enter"){ k.preventDefault(); saveNewEv(); } };
   const evMore=$("#e-evmore"); if(evMore) evMore.onclick=()=>{ evWrap.querySelectorAll(".evc").forEach(x=>x.style.display=""); evMore.remove(); };
-  if(!isNew){ $("#e-del").onclick=async()=>{ if($("#e-del").dataset.sure){ closeDlg(); try{ await removeEntry(e); toast("삭제했어요"); }catch(x){ writeErr(x); } } else { $("#e-del").dataset.sure=1; $("#e-del").textContent="한 번 더 누르면 삭제"; } }; }
+  if(!isNew){ $("#e-del").onclick=async()=>{ if($("#e-del").dataset.sure){ closeDlg(); try{ await removeEntry(e); toastUndo("삭제했어요", async()=>{ try{ await putEntries([{...e, auto:""}]); toast("되돌렸어요"); }catch(x){ writeErr(x); } }); }catch(x){ writeErr(x); } } else { $("#e-del").dataset.sure=1; $("#e-del").textContent="한 번 더 누르면 삭제"; } }; }
   $("#ef").onsubmit=async ev=>{ ev.preventDefault();
     const a=parseAmt(ai.value), d=$("#e-d").value, m=$("#e-m").value.trim();
     if(!d){ toast("날짜를 골라 주세요"); return; } if(isNaN(a)||a===0){ toast("금액을 입력해 주세요"); ai.focus(); return; } if(!st.c){ toast("카테고리를 골라 주세요"); return; }
