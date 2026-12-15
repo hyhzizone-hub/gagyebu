@@ -1215,6 +1215,7 @@ function openEntry(e, copy){
     const evOnNow=evCk.checked;
     if(evOnNow && !evSel){ toast("이벤트를 골라 주세요"); return; }
     const ent={d,t:st.t,c:st.c,m,a, id: isNew?newId():e.id, w: isNew?(S.me?S.me.email.split("@")[0]:""):e.w, ev: evOnNow?evSel:""};
+    if(isNew && all().some(x=>x.d===ent.d && x.t===ent.t && x.c===ent.c && (x.m||"")===(ent.m||"") && x.a===ent.a) && !confirm("같은 날짜에 같은 내역이 이미 있어요. 그래도 저장할까요?")) return;
     closeDlg(); S.ym=ymOf(ent.d);
     try{ if(isNew) await putEntries([ent]); else await updateEntry(ent); toast(isNew?"저장했어요":"수정했어요"); }catch(x){ writeErr(x); } };
   if(!dlg.open) dlg.showModal();
