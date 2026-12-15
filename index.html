@@ -535,9 +535,9 @@ function queue(action, body){
   chain = p.catch(()=>{});
   return p.finally(()=>{ pending--; if(!pending) setSync("저장됨"); });
 }
-function saveCache(){ if(DEMO) return; try{ localStorage.setItem("gb-cache", JSON.stringify({tx:S.tx, ...cfg(), plan:S.plan||[], events:S.events||[], me:S.me})); }catch{} }
+function saveCache(){ if(DEMO) return; try{ localStorage.setItem("gb-cache", JSON.stringify({tx:S.tx, ...cfg(), plan:S.plan||[], events:S.events||[], me:S.me, autoKeys:S.autoKeys||[]})); }catch{} }
 function applyData(d){
-  S.loan=d.loan||S.loan||{rate:0,monthly:0,auto:false}; S.tx=d.tx||[]; S.cfg={categories:d.categories||[], recurring:d.recurring||[], base:d.base||[]}; S.plan=d.plan||[]; S.events=d.events||[]; S.me=d.me||S.me;
+  S.loan=d.loan||S.loan||{rate:0,monthly:0,auto:false}; S.tx=d.tx||[]; S.cfg={categories:d.categories||[], recurring:d.recurring||[], base:d.base||[]}; S.plan=d.plan||[]; S.events=d.events||[]; S.me=d.me||S.me; S.autoKeys=d.autoKeys||S.autoKeys||[];
   S.cfgLoaded=true; S.loaded=true; S.db=true; rebuild(); render();
 }
 async function loadAll(manual){
@@ -613,7 +613,7 @@ function cashNow(){ const c=assetNow().find(x=>x.cash); return c?c.now:0; }
 function dueDay(x, ym){ const [y,mo]=ym.split("-").map(Number); return Math.min(x.d||1, new Date(y,mo,0).getDate()); }
 function recDue(x, ym){ const cur=ymOf(today()); if(ym<cur) return true; if(ym>cur) return false; return dueDay(x,ym) <= +today().slice(8,10); }
 function dayOpts(sel){ return [...Array(31)].map((_,k)=>`<option value="${k+1}"${k+1===sel?" selected":""}>${k+1===31?"31일(말일)":k+1+"일"}</option>`).join(""); }
-function recMissing(list, ym){ ym=ym||S.ym; return cfg().recurring.filter(x=>x.c && recDue(x,ym) && !list.some(e=>e.t===x.t && e.c===x.c && (e.m||e.c)===(x.m||x.c) && Number(String(e.d||"").slice(8,10))===dueDay(x,ym))); }
+function recMissing(list, ym){ ym=ym||S.ym; return cfg().recurring.filter(x=>{ if(!x.c || !recDue(x,ym)) return false; const key=`rec:${x.id}:${ym}`; if((S.autoKeys||[]).some(k=>k.startsWith(key+"|"))) return false; const ow=(x.w||"").split("@")[0]; return !list.some(e=>e.auto===key || (e.w===ow && e.t===x.t && e.c===x.c && (e.m||e.c)===(x.m||x.c) && Number(String(e.d||"").slice(8,10))===dueDay(x,ym))); }); }
 /* 상세내역이 같은 과거 내역에서 가장 많이 쓴 거래형태·카테고리 */
 function suggestCat(m){
   const key=(m||"").trim().toLowerCase(); if(!key) return null;
@@ -1580,7 +1580,7 @@ function openMissingRec(){
   $("#m-cancel").onclick=closeDlg;
   $("#mf").onsubmit=async ev=>{ ev.preventDefault();
     const w=S.me?S.me.email.split("@")[0]:"";
-    const ents=miss.map((x,i)=>$("#mc-"+i).checked?{id:newId(), d:S.ym+"-"+pad(dueDay(x,S.ym)), t:x.t, c:x.c, m:x.m||x.c, a:parseAmt($("#mv-"+i).value)||0, w}:null).filter(e=>e&&e.a);
+    const ents=miss.map((x,i)=>$("#mc-"+i).checked?{id:newId(), d:S.ym+"-"+pad(dueDay(x,S.ym)), t:x.t, c:x.c, m:x.m||x.c, a:parseAmt($("#mv-"+i).value)||0, w:(x.w||"").split("@")[0]||w, auto:`rec:${x.id}:${S.ym}`}:null).filter(e=>e&&e.a);
     if(!ents.length){ toast("넣을 항목을 골라 주세요"); return; }
     closeDlg(); try{ await putEntries(ents); toast(`${ents.length}건 넣었어요`); render(); }catch(x){ writeErr(x); } };
   attachPad();
