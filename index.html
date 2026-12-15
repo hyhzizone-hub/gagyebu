@@ -411,9 +411,11 @@ const setSync = t => { $("#sync").textContent=t; };
 let TOKEN=null, EXP=0, waiters=[], SESS=null, sessBusy=false;
 function parseJwt(t){ const b=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"); return JSON.parse(decodeURIComponent(escape(atob(b)))); }
 function gisReady(){ return new Promise((res,rej)=>{ const t0=Date.now(); (function w(){ if(window.google&&google.accounts&&google.accounts.id) res(); else if(Date.now()-t0>15000) rej(new Error("gis")); else setTimeout(w,100); })(); }); }
-function initAuth(){
+function readStoredAuth(){
   try{ SESS=localStorage.getItem("gb-sess")||null; }catch{}
   try{ const t=localStorage.getItem("gb-tok"); if(t){ const p=parseJwt(t); if(p.exp*1000>Date.now()+120000){ TOKEN=t; EXP=p.exp*1000; } } }catch{}
+}
+function initAuth(){
   google.accounts.id.initialize({ client_id:CONF.CLIENT_ID, auto_select:true, cancel_on_tap_outside:false, use_fedcm_for_prompt:true,
     callback:r=>{ TOKEN=r.credential; EXP=parseJwt(TOKEN).exp*1000; try{ localStorage.setItem("gb-tok",TOKEN); }catch{} hideLogin(); makeSession(TOKEN); waiters.splice(0).forEach(f=>f(TOKEN)); } });
 }
@@ -427,14 +429,14 @@ function getToken(){
   if(TOKEN && Date.now()<EXP-120000){ makeSession(TOKEN); return Promise.resolve(TOKEN); }
   TOKEN=null;
   return new Promise(res=>{ waiters.push(res);
-    if(waiters.length===1){ try{ google.accounts.id.prompt(); }catch{} setTimeout(()=>{ if(!TOKEN) showLogin(); },2500); } });
+    if(waiters.length===1){ gisReady().then(()=>{ try{ google.accounts.id.prompt(); }catch{} setTimeout(()=>{ if(!TOKEN) showLogin(); },2500); }).catch(()=>showLogin()); } });
 }
 function showLogin(){
   if($("#login")) return;
   const d=document.createElement("div"); d.id="login"; d.className="login";
   d.innerHTML=`<div class="login-card"><h2>우리집 가계부</h2><p>가족 구글 계정으로 로그인하세요.<br>사용자관리 시트에 등록된 계정만 들어올 수 있어요.</p><div id="gbtn"></div></div>`;
   document.body.appendChild(d);
-  google.accounts.id.renderButton($("#gbtn"),{theme:"outline", size:"large", text:"signin_with", shape:"pill", locale:"ko"});
+  gisReady().then(()=>{ if($("#gbtn")) google.accounts.id.renderButton($("#gbtn"),{theme:"outline", size:"large", text:"signin_with", shape:"pill", locale:"ko"}); }).catch(()=>{});
 }
 function hideLogin(){ const d=$("#login"); if(d) d.remove(); }
 function logout(){ if(DEMO){ location.href="./"; return; } if(SESS) fetch(CONF.API_URL,{method:"POST", body:JSON.stringify({action:"logout", token:SESS})}).catch(()=>{}); try{ google.accounts.id.disableAutoSelect(); localStorage.removeItem("gb-tok"); localStorage.removeItem("gb-sess"); localStorage.removeItem("gb-cache"); }catch{} TOKEN=null; SESS=null; location.hash="#month"; location.reload(); }
@@ -581,11 +583,14 @@ async function boot(){
   if(DEMO){ demoBoot(); return; }
   if(!CONF.API_URL || !CONF.CLIENT_ID || /여기에/.test(CONF.API_URL+CONF.CLIENT_ID)){
     $("#main").innerHTML=`<div class="card"><h2>설정이 아직 안 됐어요</h2><p class="small">config.js 파일에 앱스 스크립트 웹 앱 주소(API_URL)와 OAuth 클라이언트 ID(CLIENT_ID)를 넣어 주세요.</p></div>`; setSync(""); return; }
-  // 저장본은 로그인 확인이 끝난 뒤에만 보여줘요. 확인 전에는 빈 화면으로 둬요.
-  $("#main").innerHTML=`<div class="card empty">불러오는 중…</div>`; setSync("불러오는 중…");
+  readStoredAuth();
+  // 로그인된 기기에서는 저장본을 먼저 보여주고 뒤에서 최신 내역을 받아와요. 로그아웃 상태에서는 보여주지 않아요.
+  let showedCache=false;
+  if(SESS || TOKEN){ try{ const c=JSON.parse(localStorage.getItem("gb-cache")||"null"); if(c&&c.tx){ applyData(c); setSync("저장된 데이터"); showedCache=true; } }catch{} }
+  if(!showedCache){ $("#main").innerHTML=`<div class="card empty">불러오는 중…</div>`; setSync("불러오는 중…"); }
   route();
-  try{ await gisReady(); }catch{ $("#main").innerHTML=`<div class="card empty">구글 로그인을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>`; return; }
-  initAuth(); loadAll();
+  loadAll(); // 구글 로그인 도구 로딩을 기다리지 않고 바로 불러와요
+  gisReady().then(()=>initAuth()).catch(()=>{ if(!SESS && !TOKEN) $("#main").innerHTML=`<div class="card empty">구글 로그인을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>`; });
 }
 function route(){
   const v=(location.hash||"#month").slice(1);
