@@ -568,6 +568,14 @@ async function removeEntry(e){
   await queue("remove",{id:e.id});
 }
 async function savePart(key, action, list){
+  if(key==="categories"){ // 이름이 바뀐 카테고리는 화면의 지난 내역도 함께 바꿔요
+    const before={}; cfg().categories.forEach(x=>before[x.id]=x);
+    const ren=list.filter(it=>before[it.id] && (before[it.id].t!==it.t || before[it.id].c!==it.c))
+      .map(it=>({fromT:before[it.id].t, fromC:before[it.id].c, toT:it.t, toC:it.c}));
+    if(ren.length){ const fix=e=>{ const r=ren.find(r=>e.t===r.fromT && e.c===r.fromC); return r?{...e,t:r.toT,c:r.toC}:e; };
+      S.tx=S.tx.map(fix); S.plan=(S.plan||[]).map(fix);
+      S.cfg={...cfg(), recurring:cfg().recurring.map(fix)}; rebuild(); }
+  }
   S.cfg={...cfg(), [key]:list}; render();
   try{ const fresh=await queue(action,{items:list}); S.cfg={...cfg(), [key]:fresh}; saveCache(); render(); toast("시트에 저장했어요"); }
   catch(e){ writeErr(e); }
