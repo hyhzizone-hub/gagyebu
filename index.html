@@ -442,7 +442,47 @@ function monthCatEntries(){ return Object.entries((S.summary||{}).monthCat||{});
 function sumMonthCat(filter){
   let total=0; for(const [k,v] of monthCatEntries()){ const [ym,t,c]=k.split("|"); if(filter(ym,t,c)) total+=v[0]; } return total;
 }
-/* 옛 내역은 필요할 때만 받아와요 */
+/* 옛 내역은 필요할 때만 받아와요. 한 번 받아온 달은 기기에 잠시 보관해요 */
+const MONTH_CACHE_KEY="gb-months", MONTH_TTL=30*60*1000;
+function readMonthCache(){ try{ return JSON.parse(localStorage.getItem(MONTH_CACHE_KEY)||"{}"); }catch{ return {}; } }
+function cachedMonth(ym){ const c=readMonthCache()[ym]; return (c && Date.now()-c.at<MONTH_TTL && Array.isArray(c.tx)) ? c.tx : null; }
+function storeMonth(ym,tx){
+  try{
+    const all=readMonthCache(); all[ym]={at:Date.now(),tx};
+    const keys=Object.keys(all).sort((a,b)=>all[a].at-all[b].at);
+    while(keys.length>12) delete all[keys.shift()];
+    localStorage.setItem(MONTH_CACHE_KEY, JSON.stringify(all));
+  }catch{ try{ localStorage.removeItem(MONTH_CACHE_KEY); }catch{} }
+}
+function dropMonthCache(ym){
+  try{
+    if(!ym){ localStorage.removeItem(MONTH_CACHE_KEY); return; }
+    const all=readMonthCache(); delete all[ym];
+    localStorage.setItem(MONTH_CACHE_KEY, JSON.stringify(all));
+  }catch{}
+}
+function mergeTx(list, partial){
+  const byId=new Map(S.tx.map(x=>[x.id,x]));
+  for(const e of list||[]){
+    const cur=byId.get(e.id);
+    if(cur){ if(!partial) delete cur._partial; }
+    else { if(partial) e._partial=true; S.tx.push(e); byId.set(e.id,e); }
+  }
+  rebuild();
+}
+let prefetchBusy=false;
+function prefetchMonths(ym){
+  if(prefetchBusy || !S.db || !S.loadedFrom) return;
+  const targets=[addYM(ym,-1),addYM(ym,1)].filter(m=>m+"-01"<S.loadedFrom && !cachedMonth(m));
+  if(!targets.length) return;
+  prefetchBusy=true;
+  setTimeout(async()=>{
+    for(const m of targets){
+      try{ const d=await api("loadTx",{from:m+"-01",to:monthEnd(m)}); storeMonth(m,(d.tx||[]).filter(e=>ymOf(e.d)===m)); }catch{}
+    }
+    prefetchBusy=false;
+  },600);
+}
 function rangeCovered(from,to){ return S.ranges.some(([a,b])=>a<=from&&b>=to); }
 async function ensureRange(from,to,extra){
   if(!S.db || !from) return;
@@ -450,13 +490,36 @@ async function ensureRange(from,to,extra){
   if(!extra && rangeCovered(from,to)) return;
   if(extra && S.fetchedExtra.has(key)) return;
   if(S.fetching.has(key)) return;
+  const ym=(!extra && from.slice(8)==="01" && to===monthEnd(from.slice(0,7))) ? from.slice(0,7) : null;
+  if(ym){
+    const hit=cachedMonth(ym);
+    if(hit){ mergeTx(hit,false); S.ranges.push([from,to]); setTimeout(()=>render(),0); prefetchMonths(ym); return; }
+  }
   S.fetching.add(key); setSync("옛 내역 불러오는 중…");
   try{
     const d=await api("loadTx",{from,to,...(extra||{})});
-    const have=new Set(S.tx.map(x=>x.id));
-    for(const e of d.tx||[]) if(!have.has(e.id)) S.tx.push(e);
+    mergeTx(d.tx||[], !!extra);
     if(!extra) S.ranges.push([from,to]); else S.fetchedExtra.add(key);
-    rebuild(); saveCache(); render(); setSync("동기화됨");
+    if(ym){ storeMonth(ym,(d.tx||[]).filter(e=>ymOf(e.d)===ym)); prefetchMonths(ym); }
+    saveCache(); render(); setSync("동기화됨");
+  }catch(e){ setSync("연결 안 됨"); toast(e.message); }
+  finally{ S.fetching.delete(key); }
+}
+/* 전체 검색은 서버에서 찾은 결과만 받아와요 */
+async function ensureSearch(from,to){
+  const f=S.f, extra={};
+  if(f.t) extra.t=f.t;
+  if(f.c) extra.c=f.c;
+  if(f.q.trim()) extra.q=f.q.trim();
+  if(!Object.keys(extra).length) return ensureRange(from,to);
+  const key="search|"+from+"|"+to+"|"+JSON.stringify(extra);
+  if(S.fetchedExtra.has(key) || S.fetching.has(key)) return;
+  S.fetching.add(key); setSync("찾는 중…");
+  try{
+    const d=await api("loadTx",{from,to,...extra});
+    mergeTx(d.tx||[], true);
+    S.fetchedExtra.add(key);
+    render(); setSync("동기화됨");
   }catch(e){ setSync("연결 안 됨"); toast(e.message); }
   finally{ S.fetching.delete(key); }
 }
@@ -464,7 +527,8 @@ const monthEnd = ym => { const [y,m]=ym.split("-").map(Number); return `${ym}-${
 function maybeEnsure(){
   if(!S.db || !S.loadedFrom) return;
   if(S.view==="month" && S.ym+"-01" < S.loadedFrom) ensureRange(S.ym+"-01", monthEnd(S.ym));
-  else if(S.view==="list"){ const [a,b]=periodRange(); if(a < S.loadedFrom) ensureRange(a==="0000-00-00"?"0000-01-01":a, b==="9999-99-99"?"9999-12-31":b); }
+  else if(S.view==="list"){ const [a,b]=periodRange(); if(a < S.loadedFrom){ const from=a==="0000-00-00"?"0000-01-01":a, to=b==="9999-99-99"?"9999-12-31":b;
+    if(S.f.q.trim()||S.f.t||S.f.c) ensureSearch(from,to); else ensureRange(from,to); } }
   else if(S.view==="events" && S.evStale){ S.evStale=false; loadAll(); }
 }
 
@@ -516,7 +580,7 @@ function showLogin(){
   gisReady().then(()=>{ if($("#gbtn")) google.accounts.id.renderButton($("#gbtn"),{theme:"outline", size:"large", text:"signin_with", shape:"pill", locale:"ko"}); }).catch(()=>{});
 }
 function hideLogin(){ const d=$("#login"); if(d) d.remove(); }
-function logout(){ if(SESS) fetch(CONF.API_URL,{method:"POST", body:JSON.stringify({action:"logout", token:SESS})}).catch(()=>{}); try{ google.accounts.id.disableAutoSelect(); localStorage.removeItem("gb-tok"); localStorage.removeItem("gb-sess"); localStorage.removeItem("gb-cache"); }catch{} TOKEN=null; SESS=null; location.hash="#month"; location.reload(); }
+function logout(){ if(SESS) fetch(CONF.API_URL,{method:"POST", body:JSON.stringify({action:"logout", token:SESS})}).catch(()=>{}); try{ google.accounts.id.disableAutoSelect(); localStorage.removeItem("gb-tok"); localStorage.removeItem("gb-sess"); localStorage.removeItem("gb-cache"); localStorage.removeItem("gb-months"); }catch{} TOKEN=null; SESS=null; location.hash="#month"; location.reload(); }
 
 /* ---------- 시트 API ---------- */
 async function api(action, body={}, retried){
@@ -547,7 +611,7 @@ function applyData(d){
 }
 async function loadAll(manual){
   setSync("불러오는 중…");
-  try{ const d=await api("load"); applyData(d); S.loadedAt=Date.now(); saveCache(); setSync("동기화됨"); if(manual) toast("시트에서 새로 불러왔어요"); }
+  try{ const d=await api("load"); if(manual) dropMonthCache(); applyData(d); S.loadedAt=Date.now(); saveCache(); setSync("동기화됨"); if(manual) toast("시트에서 새로 불러왔어요"); }
   catch(e){
     setSync("연결 안 됨");
     if(e.code===403){ hideLogin(); try{ localStorage.removeItem("gb-cache"); }catch{} $("#main").innerHTML=`<div class="card"><h2>등록되지 않은 계정이에요</h2><p class="small">${esc(e.message)}. 구글 시트의 사용자관리 시트에 이메일과 가족코드를 넣은 뒤 다시 열어 주세요.</p><p><button class="btn" type="button" onclick="logout()">다른 계정으로 로그인</button></p></div>`; return; }
@@ -557,16 +621,19 @@ async function loadAll(manual){
 }
 function writeErr(e){ toast((e&&e.message)||"저장하지 못했어요"); loadAll(); }
 async function putEntries(entries){
+  entries.forEach(e=>dropMonthCache(ymOf(e.d)));
   S.tx.push(...entries); entries.forEach(e=>summaryDelta(e,1)); rebuild(); render(); saveCache();
   await queue("add",{items:entries});
 }
 async function updateEntry(ent){
   const i=S.tx.findIndex(x=>x.id===ent.id), baseVersion=canonTx(i>=0?S.tx[i]:ent);
+  if(i>=0) dropMonthCache(ymOf(S.tx[i].d)); dropMonthCache(ymOf(ent.d));
   if(i>=0){ summaryDelta(S.tx[i],-1); S.tx[i]=ent; } summaryDelta(ent,1); rebuild(); render(); saveCache();
   await queue("update",{item:ent, baseVersion});
 }
 async function removeEntry(e){
   const cur=S.tx.find(x=>x.id===e.id), baseVersion=canonTx(cur||e);
+  dropMonthCache(ymOf((cur||e).d));
   if(cur) summaryDelta(cur,-1);
   S.tx=S.tx.filter(x=>x.id!==e.id); rebuild(); render(); saveCache();
   await queue("remove",{id:e.id, baseVersion});
@@ -576,7 +643,7 @@ async function savePart(key, action, list){
     const before={}; cfg().categories.forEach(x=>before[x.id]=x);
     const ren=list.filter(it=>before[it.id] && (before[it.id].t!==it.t || before[it.id].c!==it.c))
       .map(it=>({fromT:before[it.id].t, fromC:before[it.id].c, toT:it.t, toC:it.c}));
-    if(ren.length){ const fix=e=>{ const r=ren.find(r=>e.t===r.fromT && e.c===r.fromC); return r?{...e,t:r.toT,c:r.toC}:e; };
+    if(ren.length){ dropMonthCache(); const fix=e=>{ const r=ren.find(r=>e.t===r.fromT && e.c===r.fromC); return r?{...e,t:r.toT,c:r.toC}:e; };
       S.tx=S.tx.map(fix); S.plan=(S.plan||[]).map(fix);
       if(S.summary){ const mc={}; for(const [k,v] of Object.entries(S.summary.monthCat)){ const [ym,t,c]=k.split("|"); const r=ren.find(r=>t===r.fromT&&c===r.fromC); const nk=ym+"|"+(r?r.toT:t)+"|"+(r?r.toC:c); const o=mc[nk]||(mc[nk]=[0,0]); o[0]+=v[0]; o[1]+=v[1]; } S.summary.monthCat=mc; }
       S.cfg={...cfg(), recurring:cfg().recurring.map(fix)}; rebuild(); }
@@ -842,7 +909,7 @@ function vStats(){
   tb+=`</tbody></table></div><p class="note">오늘까지의 내역 기준. 누적 현금성 자산은 해마다 연말 잔액이며, 부동산·자동차·부채는 뺀 값이에요.</p>`;
   /* 월별 비교표: 선택한 연도의 항목별 1~12월 금액 */
   const CT=S.cmpT||"수입", cmpRows=pseudoYear(Y).filter(e=>e.t===CT && e.d.slice(0,7)<curYm && !rangeCovered(e.d,monthEnd(ymOf(e.d))))
-    .concat(S.tx.filter(e=>e.d<=td&&+e.d.slice(0,4)===Y).map(asCat).filter(e=>e.t===CT));
+    .concat(S.tx.filter(e=>!e._partial&&e.d<=td&&+e.d.slice(0,4)===Y).map(asCat).filter(e=>e.t===CT));
   const tc=(TCOL&&TCOL[CT])||"--ink";
   const nowC=new Date(), divC=Y<nowC.getFullYear()?12:Math.max(1,nowC.getMonth());
   const catTot=c=>cmpRows.filter(e=>e.c===c).reduce((a,e)=>a+e.a,0);
