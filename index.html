@@ -389,7 +389,7 @@ const CONF = window.GAGYEBU || {};
 const S = {
   db:false, me:null, tx:[], events:[], synced:{},
   months:{}, loaded:false, cfg:null, cfgLoaded:false, loadedAt:0,
-  view:"month", ym: ymOf(today()),
+  view:"month", ym: ymOf(today()), summary:null, loadedFrom:null, ranges:[], fetching:new Set(), fetchedExtra:new Set(), evStale:false,
   evYear:null, f:{period:"thisMonth", from:"", to:"", t:"", c:"", q:"", limit:200},
   statYear: new Date().getFullYear(),
   _all:null, sel:null, statCat:null, statGrp:null, mt:"", open:new Set(), shut:new Set(), gs:{}, fs:{}, setSec:null, hideAvg:(()=>{ try{ return localStorage.getItem("gb-hideavg")!=="0"; }catch{ return true; } })()
@@ -401,6 +401,73 @@ function all(){
   return S._all = out;
 }
 const cfg = () => S.cfg || {categories:[], recurring:[], base:[]};
+/* ---------- 전체 합계 요약 (옛 내역을 다 받지 않아도 숫자가 맞게) ---------- */
+const recentFrom = () => addYM(ymOf(today()), -5) + "-01";
+function cashFlowOf(e){
+  if(e.t==="자산이동"){ const [f,t]=(e.c||"").split(">"); if(!f||!t) return 0;
+    return ((t==="현금"||isCashName(t))?e.a:0) - ((f==="현금"||isCashName(f))?e.a:0); }
+  return (e.t==="수입"?e.a:-e.a) + (e.t==="재테크"&&isCashName(e.c)?e.a:0);
+}
+function buildSummary(tx){
+  const sum={monthCat:{},cashFlow:{},loanMonth:{},asset:{cash:0,inv:{}},ev:{},years:[]}, td=today(), ys=new Set();
+  for(const e of tx) summaryAdd(sum,e,1,td), ys.add(+e.d.slice(0,4));
+  sum.years=[...ys].sort((a,b)=>a-b);
+  return sum;
+}
+function summaryAdd(sum,e,sign,td){
+  td=td||today();
+  const ym=ymOf(e.d), mt=loanAs(e), mc=loanCat(e), k=ym+"|"+mt+"|"+mc;
+  const mc0=sum.monthCat[k]||(sum.monthCat[k]=[0,0]); mc0[0]+=sign*e.a; mc0[1]+=sign;
+  if(mc0[1]<=0) delete sum.monthCat[k];
+  sum.cashFlow[ym]=(sum.cashFlow[ym]||0)+sign*cashFlowOf(e);
+  if(isLoanPay(e)){ sum.loanMonth=sum.loanMonth||{}; sum.loanMonth[ym]=(sum.loanMonth[ym]||0)+sign*e.a; }
+  if(e.d<=td){
+    if(e.t==="자산이동"){ const [f,t]=(e.c||"").split(">");
+      if(f&&t){ if(f==="현금") sum.asset.cash-=sign*e.a; else sum.asset.inv[f]=(sum.asset.inv[f]||0)-sign*e.a;
+        if(t==="현금") sum.asset.cash+=sign*e.a; else sum.asset.inv[t]=(sum.asset.inv[t]||0)+sign*e.a; } }
+    else { if(e.t==="재테크") sum.asset.inv[e.c]=(sum.asset.inv[e.c]||0)+sign*e.a;
+      sum.asset.cash+=sign*(e.t==="수입"?e.a:-e.a); }
+  }
+  if(e.ev && e.t!=="자산이동"){
+    if(sign<0) S.evStale=true;
+    const y=e.d.slice(0,4), g=sum.ev[e.ev]||(sum.ev[e.ev]={n:0,first:e.d,last:e.d,spend:0,inc:0,years:{}});
+    const gy=g.years[y]||(g.years[y]={n:0,first:e.d,last:e.d,spend:0,inc:0});
+    for(const x of [g,gy]){ x.n+=sign; if(sign>0){ if(e.d<x.first)x.first=e.d; if(e.d>x.last)x.last=e.d; }
+      if(e.t==="수입") x.inc+=sign*e.a; if(OUT.has(e.t)) x.spend+=sign*e.a; }
+    if(g.n<=0) delete sum.ev[e.ev]; else if(gy.n<=0) delete g.years[y];
+  }
+}
+function summaryDelta(e,sign){ if(S.summary) summaryAdd(S.summary,e,sign); }
+function monthCatEntries(){ return Object.entries((S.summary||{}).monthCat||{}); }
+function sumMonthCat(filter){
+  let total=0; for(const [k,v] of monthCatEntries()){ const [ym,t,c]=k.split("|"); if(filter(ym,t,c)) total+=v[0]; } return total;
+}
+/* 옛 내역은 필요할 때만 받아와요 */
+function rangeCovered(from,to){ return S.ranges.some(([a,b])=>a<=from&&b>=to); }
+async function ensureRange(from,to,extra){
+  if(!S.db || !from) return;
+  const key=from+"|"+to+"|"+JSON.stringify(extra||{});
+  if(!extra && rangeCovered(from,to)) return;
+  if(extra && S.fetchedExtra.has(key)) return;
+  if(S.fetching.has(key)) return;
+  S.fetching.add(key); setSync("옛 내역 불러오는 중…");
+  try{
+    const d=await api("loadTx",{from,to,...(extra||{})});
+    const have=new Set(S.tx.map(x=>x.id));
+    for(const e of d.tx||[]) if(!have.has(e.id)) S.tx.push(e);
+    if(!extra) S.ranges.push([from,to]); else S.fetchedExtra.add(key);
+    rebuild(); saveCache(); render(); setSync("동기화됨");
+  }catch(e){ setSync("연결 안 됨"); toast(e.message); }
+  finally{ S.fetching.delete(key); }
+}
+const monthEnd = ym => { const [y,m]=ym.split("-").map(Number); return `${ym}-${pad(new Date(y,m,0).getDate())}`; };
+function maybeEnsure(){
+  if(!S.db || !S.loadedFrom) return;
+  if(S.view==="month" && S.ym+"-01" < S.loadedFrom) ensureRange(S.ym+"-01", monthEnd(S.ym));
+  else if(S.view==="list"){ const [a,b]=periodRange(); if(a < S.loadedFrom) ensureRange(a==="0000-00-00"?"0000-01-01":a, b==="9999-99-99"?"9999-12-31":b); }
+  else if(S.view==="events" && S.evStale){ S.evStale=false; loadAll(); }
+}
+
 /* 동시 수정 충돌 방지용 기준값: 마지막으로 서버와 맞춘 목록 모습이에요 */
 const canonList = (key,list) => JSON.stringify((list||[]).map(x =>
   key==="categories" ? [String(x.id||""),String(x.t||""),String(x.c||""),x.b==null?null:Number(x.b)] :
@@ -472,9 +539,10 @@ function queue(action, body, baseKey){
   chain = p.catch(()=>{});
   return p.finally(()=>{ pending--; if(!pending) setSync("저장됨"); });
 }
-function saveCache(){ try{ localStorage.setItem("gb-cache", JSON.stringify({tx:S.tx, ...cfg(), plan:S.plan||[], events:S.events||[], me:S.me, autoKeys:S.autoKeys||[]})); }catch{} }
+function saveCache(){ try{ const from=S.loadedFrom||recentFrom(); localStorage.setItem("gb-cache", JSON.stringify({tx:S.tx.filter(e=>e.d>=from), loadedFrom:from, summary:S.summary, ...cfg(), plan:S.plan||[], events:S.events||[], me:S.me, autoKeys:S.autoKeys||[], loan:S.loan})); }catch{} }
 function applyData(d){
   S.loan=d.loan||S.loan||{rate:0,monthly:0,auto:false}; S.tx=d.tx||[]; S.cfg={categories:d.categories||[], recurring:d.recurring||[], base:d.base||[]}; S.plan=d.plan||[]; S.events=d.events||[]; S.me=d.me||S.me; S.autoKeys=d.autoKeys||S.autoKeys||[];
+  S.summary=d.summary||buildSummary(S.tx); S.loadedFrom=d.loadedFrom||"0000-01-01"; S.ranges=[[S.loadedFrom,"9999-12-31"]]; S.fetchedExtra=new Set(); S.evStale=false;
   S.cfgLoaded=true; S.loaded=true; S.db=true; setSynced(); rebuild(); render();
 }
 async function loadAll(manual){
@@ -489,16 +557,17 @@ async function loadAll(manual){
 }
 function writeErr(e){ toast((e&&e.message)||"저장하지 못했어요"); loadAll(); }
 async function putEntries(entries){
-  S.tx.push(...entries); rebuild(); render(); saveCache();
+  S.tx.push(...entries); entries.forEach(e=>summaryDelta(e,1)); rebuild(); render(); saveCache();
   await queue("add",{items:entries});
 }
 async function updateEntry(ent){
   const i=S.tx.findIndex(x=>x.id===ent.id), baseVersion=canonTx(i>=0?S.tx[i]:ent);
-  if(i>=0) S.tx[i]=ent; rebuild(); render(); saveCache();
+  if(i>=0){ summaryDelta(S.tx[i],-1); S.tx[i]=ent; } summaryDelta(ent,1); rebuild(); render(); saveCache();
   await queue("update",{item:ent, baseVersion});
 }
 async function removeEntry(e){
   const cur=S.tx.find(x=>x.id===e.id), baseVersion=canonTx(cur||e);
+  if(cur) summaryDelta(cur,-1);
   S.tx=S.tx.filter(x=>x.id!==e.id); rebuild(); render(); saveCache();
   await queue("remove",{id:e.id, baseVersion});
 }
@@ -509,6 +578,7 @@ async function savePart(key, action, list){
       .map(it=>({fromT:before[it.id].t, fromC:before[it.id].c, toT:it.t, toC:it.c}));
     if(ren.length){ const fix=e=>{ const r=ren.find(r=>e.t===r.fromT && e.c===r.fromC); return r?{...e,t:r.toT,c:r.toC}:e; };
       S.tx=S.tx.map(fix); S.plan=(S.plan||[]).map(fix);
+      if(S.summary){ const mc={}; for(const [k,v] of Object.entries(S.summary.monthCat)){ const [ym,t,c]=k.split("|"); const r=ren.find(r=>t===r.fromT&&c===r.fromC); const nk=ym+"|"+(r?r.toT:t)+"|"+(r?r.toC:c); const o=mc[nk]||(mc[nk]=[0,0]); o[0]+=v[0]; o[1]+=v[1]; } S.summary.monthCat=mc; }
       S.cfg={...cfg(), recurring:cfg().recurring.map(fix)}; rebuild(); }
   }
   S.cfg={...cfg(), [key]:list}; render();
@@ -550,7 +620,7 @@ function render(){
   { const td=today(); $("#hdr-date").textContent=`'${td.slice(2,4)}.${td.slice(5,7)}.${td.slice(8,10)}`; }
   const pin=S.view==="stats" ? `<div class="pinwrap"><div class="pinper">${S.ym.slice(0,4)}년</div></div>` : "";
   main.innerHTML = pin + ({month:vMonth, list:vList, stats:vStats, assets:vAssets, events:vEvents, settings:vSettings})[S.view]();
-  bind();
+  bind(); maybeEnsure();
 }
 
 /* ---------- 월간 ---------- */
@@ -601,7 +671,7 @@ function vMonth(){
   const [y,m]=ym.split("-").map(Number);
   /* 작년 같은 달 합계 (요약 카드용) */
   const pyS=`${+ym.slice(0,4)-1}-${ym.slice(5,7)}`, pmS={수입:0,변동지출:0,고정지출:0,재테크:0};
-  for(const e of all().map(asCat)) if(e.d.slice(0,7)===pyS && pmS[e.t]!==undefined) pmS[e.t]+=e.a;
+  for(const [k,v] of monthCatEntries()){ const [kym,t]=k.split("|"); if(kym===pyS && pmS[t]!==undefined) pmS[t]+=v[0]; }
   const pyBal=pmS.수입-(pmS.변동지출+pmS.고정지출)-pmS.재테크, pyLblS="'"+String(+ym.slice(0,4)-1).slice(2);
   const PA0=prevAvgs(ym).tavg, avgBal=(PA0["수입"]||0)-((PA0["변동지출"]||0)+(PA0["고정지출"]||0))-(PA0["재테크"]||0);
   let h=`<div class="pinwrap"><div class="pinper">${ym.slice(0,4)}년 ${+ym.slice(5,7)}월</div>`+cashTop+`</div><div class="card hero"><div class="hero-top"><span class="k">${isFut?"예상 잔액":"이번 달 잔액"}</span><button class="btn sm" data-act="forecast" type="button">예정 내역</button><button class="btn sm" data-act="toggleavg" type="button">${S.hideAvg?"평균 보기":"평균 가리기"}</button></div><span class="big num" style="color:var(${isFut?"--fix":big>0?"--inc":big<0?"--exp":"--ink"})">${won(big)}</span>
@@ -622,18 +692,16 @@ function fold(k, title, right, body, defOpen){ const op=(k in S.fs)?S.fs[k]:!!de
 const asCat=e=>isLoanPay(e)?{...e,t:"고정지출",c:"주담대상환"}:e;
 function monthAvg(t, c, Y){
   const now=new Date(), cy=now.getFullYear(), cm=now.getMonth()+1;
-  let s=0;
-  if(Y<cy){ for(const e of all().map(asCat)) if(e.t===t&&e.c===c&&+e.d.slice(0,4)===Y) s+=e.a; return Math.round(s/12); }
-  if(cm===1){ for(const e of all().map(asCat)) if(e.t===t&&e.c===c&&+e.d.slice(0,4)===Y-1) s+=e.a; return Math.round(s/12); }
-  for(const e of all().map(asCat)) if(e.t===t&&e.c===c&&+e.d.slice(0,4)===Y&&+e.d.slice(5,7)<cm) s+=e.a;
-  return Math.round(s/(cm-1));
+  if(Y<cy) return Math.round(sumMonthCat((ym,tt,cc)=>tt===t&&cc===c&&+ym.slice(0,4)===Y)/12);
+  if(cm===1) return Math.round(sumMonthCat((ym,tt,cc)=>tt===t&&cc===c&&+ym.slice(0,4)===Y-1)/12);
+  return Math.round(sumMonthCat((ym,tt,cc)=>tt===t&&cc===c&&+ym.slice(0,4)===Y&&+ym.slice(5,7)<cm)/(cm-1));
 }
 const ORDER=["수입","변동지출","고정지출","재테크"];
 const TCOL={변동지출:"--exp",고정지출:"--fix",재테크:"--inv",수입:"--inc"};
 /* 보고 있는 달의 작년 1~12월 월평균 (작년 합계 ÷ 12) */
 function prevAvgs(ym){
   const ly=String(+ym.slice(0,4)-1), sum={}, tsum={};
-  for(const e of all().map(asCat)){ if(e.d.slice(0,4)===ly){ const kk=e.t+"|"+e.c; sum[kk]=(sum[kk]||0)+e.a; tsum[e.t]=(tsum[e.t]||0)+e.a; } }
+  for(const [k,v] of monthCatEntries()){ const [kym,t,c]=k.split("|"); if(kym.slice(0,4)===ly){ const kk=t+"|"+c; sum[kk]=(sum[kk]||0)+v[0]; tsum[t]=(tsum[t]||0)+v[0]; } }
   const avg={}, tavg={}; for(const kk in sum) avg[kk]=Math.round(sum[kk]/12); for(const t in tsum) tavg[t]=Math.round(tsum[t]/12);
   return {avg, tavg, label:`'${ly.slice(2)} 1~12월 월평균`};
 }
@@ -645,7 +713,7 @@ function catSummary(list, Y, label){
   /* 월간: 작년 같은 달 항목별 금액 */
   const pymC=(()=>{ const [yy,mm]=(S.ym||"").split("-"); return `${+yy-1}-${mm}`; })(), pmTot={};
   const pyLbl="'"+String(+(S.ym||"0000").slice(0,4)-1).slice(2);
-  if(monthly) for(const e of all().map(asCat)) if(e.d.slice(0,7)===pymC){ const k=e.t+"|"+e.c; pmTot[k]=(pmTot[k]||0)+e.a; }
+  if(monthly) for(const [k,v] of monthCatEntries()){ const [kym,t,c]=k.split("|"); if(kym===pymC) pmTot[t+"|"+c]=(pmTot[t+"|"+c]||0)+v[0]; }
   let h="", any=false;
   for(const t of ORDER){
     const names=[...new Set(catsOf(t).map(c=>c.c).concat(list.filter(e=>e.t===t).map(e=>e.c)))];
@@ -703,12 +771,12 @@ function filtered(){
 }
 function vList(){
   const f=S.f, res=filtered(), s=sumBy(res);
-  const cats=[...new Set((f.t?catsOf(f.t):cfg().categories).map(c=>c.c).concat(all().filter(e=>!f.t||e.t===f.t).map(e=>e.c)))];
+  const cats=[...new Set((f.t?catsOf(f.t):cfg().categories).map(c=>c.c).concat(monthCatEntries().filter(([k])=>!f.t||k.split("|")[1]===f.t).map(([k])=>k.split("|")[2])))];
   const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel===v?" selected":""}>${esc(l)}</option>`;
   const active=[f.t,f.c,f.period==="custom"?"직접 기간":""].filter(Boolean).join(" · ");
   let h=`<input type="search" id="f-q" class="bigsearch" value="${esc(f.q)}" placeholder="무엇을 찾을까요? 예: 롯데마트, 외식" aria-label="검색어">`;
   h+=pills("period",[["thisWeek","이번 주"],["thisMonth","이번 달"],["lastMonth","지난 달"],["thisYear","올해"],["all","전체"]],f.period);
-  const lYears=[...new Set(all().map(e=>e.d.slice(0,4)))].sort((p,q)=>q>p?1:q<p?-1:0);
+  const lYears=[...new Set(((S.summary||{}).years||[]).map(String).concat(all().map(e=>e.d.slice(0,4))))].sort((p,q)=>q>p?1:q<p?-1:0);
   if(lYears.length>1) h+=pills("period",lYears.map(y=>["y"+y,y+"년"]),f.period);
   h+=fold("l-filter","조건 더 고르기", active||"거래형태 · 카테고리 · 기간", `<div class="filters">
     <label class="field">거래형태<select id="f-t">${opt("","전체",f.t)}${TYPES.map(t=>opt(t,t,f.t)).join("")}</select></label>
@@ -729,22 +797,27 @@ function vList(){
 /* 현금성 자산 잔액: 부동산(아파트)·자동차·부채 제외, dt(YYYY-MM-DD)까지의 기록 기준 */
 const isCashName=n=>n!=="아파트"&&n!=="자동차"&&n!=="주담대"&&n!=="대출"&&n!=="현금";
 function cashAt(dt){
-  const base=cfg().base, inv={}; let cash=0;
-  for(const e of all()){ if(e.d>dt) continue;
-    if(e.t==="자산이동"){ const [f,t]=(e.c||"").split(">"); if(!f||!t) continue;
-      if(f==="현금") cash-=e.a; else inv[f]=(inv[f]||0)-e.a;
-      if(t==="현금") cash+=e.a; else inv[t]=(inv[t]||0)+e.a; continue; }
-    if(e.t==="재테크") inv[e.c]=(inv[e.c]||0)+e.a;
-    cash += e.t==="수입" ? e.a : -e.a; }
-  const cb=(base.find(x=>x.n==="현금")||{}).a||0;
-  let sum=cb+cash;
-  const names=new Set(base.map(b=>b.n).concat(Object.keys(inv)));
-  for(const n of names){ if(n==="현금"||!isCashName(n)) continue; const b=(base.find(x=>x.n===n)||{}).a||0; sum+=b+(inv[n]||0); }
+  const base=cfg().base;
+  let sum=0;
+  for(const b of base) if(b.n==="현금"||isCashName(b.n)) sum+=b.a||0;
+  const ym=ymOf(dt), cf=(S.summary||{}).cashFlow||{};
+  for(const k in cf) if(k<ym) sum+=cf[k];
+  if(dt>=monthEnd(ym)) sum+=cf[ym]||0;
+  else for(const e of S.tx) if(ymOf(e.d)===ym && e.d<=dt) sum+=cashFlowOf(e);
   return sum;
 }
+function pseudoYear(Y){
+  const out=[];
+  for(const [k,v] of monthCatEntries()){ const [ym,t,c]=k.split("|");
+    if(+ym.slice(0,4)===Y) out.push({id:"sum|"+k,d:ym+"-01",t,c,m:c,a:v[0]}); }
+  return out;
+}
 function vStats(){
-  const td=today(), rows=all().filter(e=>e.d<=td), byY={};
-  for(const e of rows){ if(e.t==="자산이동") continue; const y=+e.d.slice(0,4); (byY[y] ||= {수입:0,변동지출:0,고정지출:0,재테크:0})[e.t]+=e.a; }
+  const td=today(), curYm=ymOf(td), byY={};
+  const addY=(y,t,a)=>{ if(byY[y]===undefined) byY[y]={수입:0,변동지출:0,고정지출:0,재테크:0}; if(byY[y][t]!==undefined) byY[y][t]+=a; };
+  for(const [k,v] of monthCatEntries()){ const [ym,t]=k.split("|"); if(ym<curYm && t!=="자산이동") addY(+ym.slice(0,4),t,v[0]); }
+  for(const ym in ((S.summary||{}).loanMonth||{})) if(ym<curYm && byY[+ym.slice(0,4)]) byY[+ym.slice(0,4)]["고정지출"]-=S.summary.loanMonth[ym];
+  for(const e of S.tx) if(ymOf(e.d)===curYm && e.d<=td && e.t!=="자산이동") addY(+e.d.slice(0,4),e.t,e.a);
   const years=Object.keys(byY).map(Number).sort((a,b)=>a-b);
   if(!years.length) return `<div class="card empty">통계를 낼 내역이 없어요.</div>`;
   if(!byY[+S.ym.slice(0,4)]) S.ym=`${years[years.length-1]}-${S.ym.slice(5,7)}`;
@@ -756,7 +829,7 @@ function vStats(){
   let h=``;
   h+=`<div class="card hero"><span class="k">${Y}년 순수익 (수입 − 고정 − 변동)</span><span class="big num" style="color:var(${R.net<0?"--exp":"--ink"})">${won(R.net)}</span>
     <div class="minis"><span><i class="dot" style="background:var(--inc)"></i>수입 <b class="num">${wonS(R.수입)}</b></span><span><i class="dot" style="background:var(--exp)"></i>지출 <b class="num">${wonS(R.고정지출+R.변동지출)}</b></span><span><i class="dot" style="background:var(--inv)"></i>재테크 <b class="num">${wonS(R.재테크)}</b></span></div><button class="btn sm primary" data-act="cmptable" type="button" style="margin-top:10px">월별 표로 보기</button></div>`;
-  const mon=Array.from({length:12},()=>({in:0,out:0,inv:0})), yearList=all().filter(e=>+e.d.slice(0,4)===Y).map(e=>isLoanPay(e)?{...e,t:"고정지출",c:"주담대상환"}:e);
+  const mon=Array.from({length:12},()=>({in:0,out:0,inv:0})), yearList=pseudoYear(Y);
   for(const e of yearList){ const k=+e.d.slice(5,7)-1; if(e.t==="자산이동") continue; if(e.t==="수입") mon[k].in+=e.a; else if(e.t==="재테크") mon[k].inv+=e.a; else mon[k].out+=e.a; }
   h+=`<div class="card chart">${barChart(mon)}<div class="legend"><span><i style="background:var(--inc)"></i>수입</span><span><i style="background:var(--exp)"></i>지출</span><span><i style="background:var(--inv)"></i>재테크</span></div></div>`;
   let cat="";
@@ -768,7 +841,8 @@ function vStats(){
   for(const r of Ys.slice().reverse()) tb+=`<tr class="click ${r.y===Y?"sel":""}" data-year="${r.y}"><td>${r.y}</td><td class="num" style="color:var(--inc)">${wonS(r.수입)}</td><td class="num" style="color:var(--exp)">${wonS(r.고정지출+r.변동지출)}</td><td class="num" style="color:var(--inv)">${wonS(r.재테크)}</td><td class="num" style="color:var(${r.net<0?"--exp":"--ink"})">${wonS(r.net)}</td><td class="num" style="font-weight:600;color:var(--accent)">${wonS(r.acc)}</td></tr>`;
   tb+=`</tbody></table></div><p class="note">오늘까지의 내역 기준. 누적 현금성 자산은 해마다 연말 잔액이며, 부동산·자동차·부채는 뺀 값이에요.</p>`;
   /* 월별 비교표: 선택한 연도의 항목별 1~12월 금액 */
-  const CT=S.cmpT||"수입", cmpRows=all().filter(e=>e.d<=td&&+e.d.slice(0,4)===Y).map(e=>isLoanPay(e)?{...e,t:"고정지출",c:"주담대상환"}:e).filter(e=>e.t===CT);
+  const CT=S.cmpT||"수입", cmpRows=pseudoYear(Y).filter(e=>e.t===CT && e.d.slice(0,7)<curYm && !rangeCovered(e.d,monthEnd(ymOf(e.d))))
+    .concat(S.tx.filter(e=>e.d<=td&&+e.d.slice(0,4)===Y).map(asCat).filter(e=>e.t===CT));
   const tc=(TCOL&&TCOL[CT])||"--ink";
   const nowC=new Date(), divC=Y<nowC.getFullYear()?12:Math.max(1,nowC.getMonth());
   const catTot=c=>cmpRows.filter(e=>e.c===c).reduce((a,e)=>a+e.a,0);
@@ -832,14 +906,7 @@ function barChart(mon, single, avg, color, noHits){
 
 /* ---------- 자산 ---------- */
 function assetNow(){
-  // 자산 잔액: 기초자산(기록 시작 시점 값) + 전체 기록 ~ 오늘까지
-  const td=today(), base=cfg().base, rows=all().filter(e=>e.d<=td), inv={}; let cash=0;
-  for(const e of rows){
-    if(e.t==="자산이동"){ const [f,t]=(e.c||"").split(">"); if(!f||!t) continue;
-      if(f==="현금") cash-=e.a; else inv[f]=(inv[f]||0)-e.a;
-      if(t==="현금") cash+=e.a; else inv[t]=(inv[t]||0)+e.a; continue; }
-    if(e.t==="재테크") inv[e.c]=(inv[e.c]||0)+e.a;
-    cash += e.t==="수입" ? e.a : -e.a; }
+  const base=cfg().base, asset=(S.summary||{}).asset||{cash:0,inv:{}}, inv=asset.inv||{}, cash=asset.cash||0;
   const names=[...new Set(base.map(b=>b.n).filter(n=>n!=="현금").concat(Object.keys(inv)))];
   const items=names.map(n=>{ const b=(base.find(x=>x.n===n)||{}).a||0; return {n, base:b, add:inv[n]||0, now:b+(inv[n]||0)}; });
   const cb=(base.find(x=>x.n==="현금")||{}).a||0;
@@ -1063,7 +1130,7 @@ function openEntry(e, copy){
   const evList=(S.events||[]).slice().sort((a,b)=>a.start<b.start?1:a.start>b.start?-1:0);
   const evOn0=!!(e&&e.ev&&evList.some(x=>x.id===e.ev));
   /* 이벤트 칩: 최근에 묶은 순으로 5개만 보이고, 나머지는 더보기로 펼침 (선택된 이벤트는 항상 보임) */
-  const evLast=new Map(); for(const x of all()) if(x.ev && x.t!=="자산이동" && (!evLast.get(x.ev) || x.d>evLast.get(x.ev))) evLast.set(x.ev,x.d);
+  const evLast=new Map(Object.entries((S.summary||{}).ev||{}).map(([id,g])=>[id,g.last]));
   const evRecent=evList.slice().sort((a,b)=>{ const la=evLast.get(a.id)||"", lb=evLast.get(b.id)||""; return la<lb?1:la>lb?-1:0; });
   const evPre=evOn0?e.ev:"";
   const evChips=evRecent.map((x,k)=>`<button type="button" class="evc" data-ev="${esc(x.id)}" aria-pressed="${x.id===evPre}"${k<5||x.id===evPre?"":" style=\"display:none\""}>${esc(x.name)}</button>`).join("");
@@ -1143,6 +1210,7 @@ function openEntry(e, copy){
     const evOnNow=evCk.checked;
     if(evOnNow && !evSel){ toast("이벤트를 골라 주세요"); return; }
     const ent={d,t:st.t,c:st.c,m,a, id: isNew?newId():e.id, w: isNew?(S.me?S.me.email.split("@")[0]:""):e.w, ev: evOnNow?evSel:""};
+    if(isNew && ent.d < (S.loadedFrom||"")) await ensureRange(ymOf(ent.d)+"-01", monthEnd(ymOf(ent.d)));
     if(isNew && all().some(x=>x.d===ent.d && x.t===ent.t && x.c===ent.c && (x.m||"")===(ent.m||"") && x.a===ent.a) && !confirm("같은 날짜에 같은 내역이 이미 있어요. 그래도 저장할까요?")) return;
     closeDlg(); S.ym=ymOf(ent.d);
     (isNew?putEntries([ent]):updateEntry(ent)).catch(writeErr); toast(isNew?"저장했어요":"수정했어요"); };
@@ -1151,7 +1219,8 @@ function openEntry(e, copy){
 }
 /* 자산 항목을 누르면 연도별 합계 → 연도를 누르면 그 해의 내역 (현금은 수입 − 지출 흐름) */
 /* 자산이동 내역 조회 (자산 탭) */
-function openAssetMoves(yArg){
+async function openAssetMoves(yArg){
+  await ensureRange("0000-01-01","9999-12-31",{t:"자산이동"});
   const list=all().filter(e=>e.t==="자산이동").sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const years=[...new Set(list.map(e=>+e.d.slice(0,4)))].sort((a,b)=>b-a);
   const y=yArg||years[0]||new Date().getFullYear();
@@ -1176,19 +1245,23 @@ function evTagged(id){ return all().filter(e=>e.ev===id && e.t!=="자산이동")
 /* 기간은 가로로: 2026.11.01 ~ 11.03 (연도가 같으면 끝 날짜의 연도는 생략) */
 function evSpan(L){ if(!L.length) return ""; const ds=L.map(e=>e.d).sort(); const s=ds[0], t=ds[ds.length-1]; if(s===t) return s.replace(/-/g,"."); const sy=s.slice(0,4), ty=t.slice(0,4); return `${s.replace(/-/g,".")} ~ ${sy===ty?t.slice(5).replace(/-/g,"."):t.replace(/-/g,".")}`; }
 function vEvents(){
-  const all_=(S.events||[]).map(x=>{ const L=evTagged(x.id); const last=L.length?L.map(e=>e.d).sort().pop():""; return {x,L,last}; })
+  const evSum=(S.summary||{}).ev||{};
+  const all_=(S.events||[]).map(x=>{ const g=evSum[x.id]||null; return {x,g,last:g?g.last:""}; })
     .sort((a,b)=>a.last<b.last?1:a.last>b.last?-1:a.x.name.localeCompare(b.x.name));
-  const years=[...new Set(all_.flatMap(r=>r.L.map(e=>+e.d.slice(0,4))))].sort((p,q)=>q-p);
+  const years=[...new Set(all_.flatMap(r=>r.g?Object.keys(r.g.years).map(Number):[]))].sort((p,q)=>q-p);
   const Y=S.evYear;
-  const rows=Y==null?all_:all_.filter(r=>r.L.some(e=>+e.d.slice(0,4)===Y));
+  const rows=Y==null?all_:all_.filter(r=>r.g&&r.g.years[Y]);
   let h=`<div class="slim"><span>이벤트 <b>${rows.length}</b>개</span><button class="btn sm primary" data-act="evnew" type="button">＋ 이벤트</button></div>`;
   h+=`<div class="chips" role="group" aria-label="연도별 보기"><button type="button" data-evy="all" aria-pressed="${Y==null}">전체</button>${years.map(y=>`<button type="button" data-evy="${y}" aria-pressed="${Y===y}">${y}년</button>`).join("")}</div>`;
   if(!rows.length) h+=`<div class="card empty">${Y==null?"아직 이벤트가 없어요.<p class=\"small muted\">여행, 경조사처럼 묶어서 보고 싶은 일을 만들어 두고, 입력할 때 이벤트 항목에서 골라 주세요.</p>":`${Y}년에 묶인 이벤트가 없어요.`}</div>`;
-  else h+=`<div class="card list-plain">`+rows.map(({x,L})=>{ const sub=Y==null?L:L.filter(e=>+e.d.slice(0,4)===Y); const sp=sub.filter(e=>OUT.has(e.t)).reduce((a,e)=>a+e.a,0), inc=sub.filter(e=>e.t==="수입").reduce((a,e)=>a+e.a,0), net=inc-sp;
-    return `<button type="button" class="arow2 yr" data-evo="${esc(x.id)}" style="grid-template-columns:1fr auto"><span style="display:flex;flex-direction:column;gap:3px;min-width:0"><span><b>${esc(x.name)}</b><span class="small muted" style="margin-left:10px">${esc(x.kind||"")}</span></span><span class="small muted">${evSpan(L)||"내역 없음"}</span></span><span class="num" style="font-weight:600;color:var(${net>=0?"--inc":"--exp"})">${won(Math.abs(net))}</span></button>`; }).join("")+`</div>`;
+  else h+=`<div class="card list-plain">`+rows.map(({x,g})=>{ const sub=g?(Y==null?g:g.years[Y]):null;
+    const sp=sub?sub.spend:0, inc=sub?sub.inc:0, net=inc-sp;
+    const span=g?(g.first===g.last?g.first.replace(/-/g,"."):g.first.replace(/-/g,".")+" ~ "+(g.first.slice(0,4)===g.last.slice(0,4)?g.last.slice(5).replace(/-/g,"."):g.last.replace(/-/g,"."))):"내역 없음";
+    return `<button type="button" class="arow2 yr" data-evo="${esc(x.id)}" style="grid-template-columns:1fr auto"><span style="display:flex;flex-direction:column;gap:3px;min-width:0"><span><b>${esc(x.name)}</b><span class="small muted" style="margin-left:10px">${esc(x.kind||"")}</span></span><span class="small muted">${span}</span></span><span class="num" style="font-weight:600;color:var(${net>=0?"--inc":"--exp"})">${won(Math.abs(net))}</span></button>`; }).join("")+`</div>`;
   return h;
 }
-function openEventDetail(id, yArg){
+async function openEventDetail(id, yArg){
+  await ensureRange("0000-01-01","9999-12-31",{ev:id});
   const ev=(S.events||[]).find(x=>x.id===id);
   if(!ev){ toast("이벤트를 찾을 수 없어요"); return; }
   const L0=evTagged(id);
@@ -1247,7 +1320,8 @@ function openEventForm(ev, back){
   };
   if(!dlg.open) dlg.showModal();
 }
-function openAsset(n){
+async function openAsset(n){
+  await ensureRange("0000-01-01", today());
   const td=today(), isCash=n==="현금";
   const inv_=e=>(e.c||"").split(">").includes(n);
   const list=all().filter(e=>e.d<=td && (e.t==="자산이동" ? inv_(e) : (isCash || (e.t==="재테크" && e.c===n))));
@@ -1278,7 +1352,8 @@ function openAsset(n){
 }
 /* 월간 카테고리를 누르면 그 달의 항목 내역 (자산 상세와 같은 방식) */
 /* 통계 카테고리별 합계에서 항목을 누르면: 그 해의 내역을 팝업으로 */
-function openCatYear(t,c,Y){
+async function openCatYear(t,c,Y){
+  await ensureRange(Y+"-01-01", Y+"-12-31");
   const list=all().filter(e=>+e.d.slice(0,4)===Y).map(asCat).filter(e=>e.t===t&&e.c===c).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const total=list.reduce((a,e)=>a+e.a,0);
   const rowOf=e=>`<button type="button" class="arow2 yr" data-edit="${esc(e.id)}"><span class="small muted">${esc(e.d.slice(2).replace(/-/g,"."))}</span><span class="memo2">${esc(e.m||e.c)}</span><span class="num" style="font-weight:600;color:var(${TCOL[t]||"--ink"})">${won(e.a)}</span></button>`;
@@ -1289,7 +1364,8 @@ function openCatYear(t,c,Y){
   $("#cy-close").onclick=closeDlg;
   if(!dlg.open) dlg.showModal();
 }
-function openTypeDetail(kind, ym){
+async function openTypeDetail(kind, ym){
+  await ensureRange(ym+"-01", monthEnd(ym));
   const inKind=e=> kind==="수입" ? e.t==="수입" : kind==="재테크" ? e.t==="재테크" : (e.t==="변동지출"||e.t==="고정지출");
   const list=monthList(ym).filter(inKind).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   const total=list.reduce((a,e)=>a+e.a,0);
@@ -1302,8 +1378,9 @@ function openTypeDetail(kind, ym){
   $("#td-close").onclick=closeDlg;
   if(!dlg.open) dlg.showModal();
 }
-function openCatDetail(t,c,ymArg){
+async function openCatDetail(t,c,ymArg){
   const ym=ymArg||S.ym, [y,mm]=ym.split("-").map(Number);
+  await ensureRange(ym+"-01", monthEnd(ym));
   const list=monthList(ym).filter(e=>loanAs(e)===t&&loanCat(e)===c);
   const total=list.reduce((a,e)=>a+e.a,0);
   const rowOf=e=>`<button type="button" class="arow2 yr" data-edit="${esc(e.id)}"><span class="small muted">${esc(e.d.slice(8))}일</span><span class="memo2">${esc(e.m||e.c)}</span><span class="num" style="font-weight:600;color:var(${(t!=="수입"&&e.a<0)?"--inc":(TCOL[t]||"--ink")})">${won(e.a)}</span></button>`;
@@ -1322,9 +1399,10 @@ function openCatDetail(t,c,ymArg){
 }
 function openMonthPicker(){
   let Y=+S.ym.slice(0,4);
-  const nowYM=ymOf(today()), years=all().map(e=>+e.d.slice(0,4));
+  const nowYM=ymOf(today()), years=((S.summary||{}).years||[]).concat(all().map(e=>+e.d.slice(0,4)));
   const minY=Math.min(new Date().getFullYear(), ...(years.length?years:[Y])), maxY=new Date().getFullYear()+1;
-  const out={}, inc={}; for(const e of all()){ const k=ymOf(e.d); if(OUT.has(e.t)) out[k]=(out[k]||0)+e.a; if(e.t==="수입") inc[k]=(inc[k]||0)+e.a; }
+  const out={}, inc={}; for(const [k,v] of monthCatEntries()){ const [ym,t]=k.split("|"); if(OUT.has(t)) out[ym]=(out[ym]||0)+v[0]; if(t==="수입") inc[ym]=(inc[ym]||0)+v[0]; }
+  for(const ym in ((S.summary||{}).loanMonth||{})) out[ym]=(out[ym]||0)-S.summary.loanMonth[ym];
   const draw=()=>{
     dlg.innerHTML=`<div class="dlg wide"><h3>어느 달을 볼까요?</h3>
       <div class="ynav"><button class="icon-btn" type="button" id="py" aria-label="이전 해"${Y<=minY?" disabled":""}>‹</button><b>${Y}년</b><button class="icon-btn" type="button" id="ny" aria-label="다음 해"${Y>=maxY?" disabled":""}>›</button></div>
