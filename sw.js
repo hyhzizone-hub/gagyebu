@@ -1,12 +1,13 @@
 // 앱 화면 파일만 저장해 두고, 가계부 데이터(구글 시트 요청)는 저장하지 않아요.
-const CACHE = "gagyebu-v11";
+const CACHE = "gagyebu-v12";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
+// 같은 주소 영역을 쓰는 다른 앱 저장본은 지우지 않고, 가계부 옛 저장본만 정리해요.
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("gagyebu-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);

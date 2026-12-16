@@ -1,6 +1,7 @@
 {
   "name": "우리집 가계부",
   "short_name": "가계부",
+  "id": "/gagyebu/",
   "description": "통합가계부 구글 시트와 연결된 가족 가계부",
   "lang": "ko",
   "start_url": "./#month",
